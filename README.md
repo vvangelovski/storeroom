@@ -4,9 +4,11 @@
 
 Versioned documents and recoverable uploads for Django applications.
 
-**M13 development prototype** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+**M19 development prototype** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
 
 [Run the getting-started tutorial](docs/getting-started.md) · [Operations and integration guide](docs/operations.md)
+
+[Direct uploads, metadata, ranges and storage retention](docs/transfers.md)
 
 ## Recover an interrupted upload
 

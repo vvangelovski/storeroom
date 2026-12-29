@@ -1,7 +1,7 @@
 # Operating Storeroom
 
 Follow [the tutorial](getting-started.md) first. Stop old writers and readers
-before migrating through 0002_lifecycle. Old readers do not enforce withdrawal.
+before migrating through 0003_metadata_and_retention. Old readers do not enforce withdrawal.
 The trusted Python API runs on the default database. Authorize each call
 and derive tenant and actor in the application. Use private storage aliases.
 
@@ -28,6 +28,8 @@ Failed transfers may leave unreferenced objects. Neither operation deletes
 the source. Test the destination by reading the pinned revision again.
 
 ## Retention
+
+See [storage retention](transfers.md) for opt-in protection of a pinned version.
 
 With USE_TZ enabled, retain(tenant, token, until) extends an aware minimum
 retention time. hold(tenant, token, reference, actor) creates an independent

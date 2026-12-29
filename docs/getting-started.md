@@ -35,6 +35,7 @@ from storeroom import documents, lifecycle
 def store(data, expected):
     intent = documents.reserve(tenant="north", key="agreement",
         request=f"sign-{expected}", expected=expected, size=len(data),
+        filename="agreement.pdf", content_type="application/pdf", author="staff:1",
         digest=sha256(data).hexdigest())
     if intent.state == "reserved":
         documents.write("north", intent.pk, ContentFile(data))
@@ -42,6 +43,7 @@ def store(data, expected):
         authorize=lambda doc, row: doc.tenant == "north" and doc.key == "agreement")
 
 signed = store(b"signed", 0)
+assert signed.upload.author == "staff:1"
 assert store(b"signed", 0).pk == signed.pk
 assert store(b"corrected", 1).number == 2
 ```
