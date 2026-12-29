@@ -4,7 +4,9 @@
 
 Versioned documents and recoverable uploads for Django applications.
 
-**M4 development prototype** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+**M13 development prototype** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+
+[Run the getting-started tutorial](docs/getting-started.md) · [Operations and integration guide](docs/operations.md)
 
 ## Recover an interrupted upload
 
@@ -73,7 +75,7 @@ Pin the revision number with the tenant and key for later reads. The next writer
 - Reserve and write in autocommit outside ATOMIC_REQUESTS. After an uncertain write, retry finalize on the same token. It checks the stored bytes and authorization again. A missing or changed object raises Unverified. Storage failures may propagate. Never blindly retry writes. Once the writer has stopped, cancel an unusable intent with documents.cancel(tenant, token) and reserve a new request.
 - Finalize may join the business transaction. Only its outer commit publishes the revision. Recheck business prerequisites in authorize, including whether the operation is still wanted. Returning anything except True denies publication. Cancelled and superseded pending uploads cannot publish.
 - Reads verify SHA-256 and length in 64 KiB chunks before exposing a temporary snapshot. Data above 1 MiB spills to disk. Allow temporary capacity and account for backend buffering. A digest checks against database metadata. It cannot prevent tampering or recover deleted bytes.
-- Choose a stable storage alias with storage= on reserve. For S3 install `.[s3]`. Use private, exclusive keys. Returned storage renames are recorded if acknowledged. A crash before a rename is recorded can orphan an object. Cancellation and stale writes leave bytes for manual review. No automatic purge, provider-version restore or retention enforcement yet.
+- Choose a stable storage alias with storage= on reserve. For S3 install `.[s3]`. Use private, exclusive keys. Returned storage renames are recorded if acknowledged. A crash before a rename is recorded can orphan an object. Cancellation and stale writes leave bytes for manual review. Withdrawal respects holds and retention dates. Physical purge remains manual. See [version recovery](docs/operations.md).
 - Optional `.[attachments]` supports documents.import_attachment(tenant, token, attachment) instead of write. It copies an authorized completed source to independent storage. Finalize separately.
 
 ## Tests

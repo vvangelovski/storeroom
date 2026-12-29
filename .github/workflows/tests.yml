@@ -16,6 +16,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install . "Django~=${{ matrix.django }}.0"
+      - run: python -I ci/tutorial.py
       - run: python -m django makemigrations --check --dry-run --settings=tests.settings
       - run: python -m django test tests --settings=tests.settings
   servers:
