@@ -4,7 +4,34 @@
 
 Versioned documents and recoverable uploads for Django applications.
 
-**M2 development prototype** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+**M3 development prototype** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+
+## Protected downloads
+
+Mount the optional view in your project URL configuration with
+`path("documents/", include("storeroom.urls"))`. Enable Django authentication
+middleware and configure two callables (or dotted paths) in settings.
+
+```python
+STOREROOM_TENANT = "myapp.access.current_tenant"
+STOREROOM_CAN_DOWNLOAD = "myapp.access.can_download"
+STOREROOM_DOWNLOAD_SECONDS = 300
+```
+
+The tenant resolver takes a request and returns the current tenant identifier
+from trusted membership context. The policy takes (request, revision) and must
+return True explicitly. Check current membership and permission for that exact
+document and historical revision. Missing policies deny access.
+
+From an authenticated view, call
+`storeroom.downloads.download_url(request, "agreement-42", 1)`.
+Issuance raises PermissionDenied for inaccessible revisions. GET and HEAD
+recheck the user, tenant, token age and policy before opening private storage.
+Links remain reusable by that user until expiry or loss of permission.
+The response serves verified bytes as an attachment with private, no-store
+caching. Denied, missing and mismatched files return 404. Do not publish
+the underlying media directory or bucket. Keep URLs out of logs and do
+not cache responses upstream. The lower-level Python API still trusts its caller.
 
 ## Try a signed revision
 
