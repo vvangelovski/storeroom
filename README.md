@@ -4,7 +4,13 @@
 
 Versioned documents and recoverable uploads for Django applications.
 
-**M3 development prototype** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+**M4 development prototype** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+
+## Recover an interrupted upload
+
+Use `python manage.py storeroom reconcile --tenant north --older-than 900`
+to preview pending uploads. [Inspect, verify and recover one upload](docs/recovery.md)
+with a fresh authorization check. No command deletes stored content.
 
 ## Protected downloads
 

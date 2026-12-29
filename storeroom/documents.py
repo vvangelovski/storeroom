@@ -16,6 +16,10 @@ class Unverified(Exception):
     """Stored bytes do not match the reservation."""
 
 
+class MissingObject(Unverified):
+    """A reserved key was absent at verification time."""
+
+
 def _outside():
     if not transaction.get_autocommit():
         raise RuntimeError("Reserve and write outside application transactions")
@@ -86,7 +90,7 @@ def cancel(tenant, token):
 def _verify(row, out=None):
     storage = storages[row.storage]
     if not storage.exists(row.name):
-        raise Unverified("Missing object")
+        raise MissingObject("Missing object")
     total = 0
     checksum = sha256()
     with storage.open(row.name, "rb") as source:

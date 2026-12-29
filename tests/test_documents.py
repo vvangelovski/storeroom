@@ -147,4 +147,20 @@ write('shop',os.environ['TOKEN'],ContentFile(b'signed'))
         self.assertEqual(result.returncode, 73)
         row.refresh_from_db()
         self.assertEqual(row.state, "writing")
+        from django.core.management import call_command
+        from io import StringIO
+        import json
+
+        args = dict(tenant="shop", token=str(row.pk))
+        out = StringIO()
+        call_command("storeroom", "reconcile", stdout=out, **args)
+        self.assertEqual(json.loads(out.getvalue())["action"], "candidate")
+        self.assertFalse(Revision.objects.exists())
+        with self.settings(
+            STOREROOM_AUTHORIZE_RECOVERY=lambda doc, upload: upload.pk == row.pk
+        ):
+            call_command(
+                "storeroom", "reconcile", stdout=StringIO(), apply=True, **args
+            )
+        self.assertEqual(Revision.objects.count(), 1)
         self.assertEqual(publish(row), publish(row))
