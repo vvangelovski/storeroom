@@ -4,6 +4,49 @@
 
 Versioned documents and recoverable uploads for Django applications.
 
+**M2 development prototype** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+
+## Try a signed revision
+
+Install from a checkout with `python -m pip install .`, add `"storeroom"` to INSTALLED_APPS and run `python manage.py migrate`. Use a private default storage. In a disposable Django shell:
+
+```python
+from hashlib import sha256
+from django.core.files.base import ContentFile
+from storeroom import documents
+
+data = b"signed agreement"
+intent = documents.reserve(
+    tenant="north", key="agreement-42", request="sign-42",
+    expected=0, digest=sha256(data).hexdigest(), size=len(data),
+)
+if intent.state == "reserved":
+    documents.write("north", intent.pk, ContentFile(data))
+
+# The demo checks a scope only. Supply your own current actor and business policy.
+revision = documents.finalize(
+    "north", intent.pk,
+    authorize=lambda doc, upload: doc.tenant == "north" and doc.key == "agreement-42",
+)
+with documents.open_revision("north", "agreement-42", revision.number) as snapshot:
+    assert snapshot.read() == data
+```
+
+Pin the revision number with the tenant and key for later reads. The next writer uses expected=1 and a new request identifier. A stale publisher gets Conflict. An identical request returns the original intent. Request IDs are scoped to a tenant and document.
+
+## Failure and access boundaries
+
+- This is a trusted server API using the default database. Authorize every action in the caller, including access to source attachments and old versions. Derive tenant from trusted context. Keep objects private. Require upload size limits and validate content separately.
+- Reserve and write in autocommit outside ATOMIC_REQUESTS. After an uncertain write, retry finalize on the same token. It checks the stored bytes and authorization again. A missing or changed object raises Unverified. Storage failures may propagate. Never blindly retry writes. Once the writer has stopped, cancel an unusable intent with documents.cancel(tenant, token) and reserve a new request.
+- Finalize may join the business transaction. Only its outer commit publishes the revision. Recheck business prerequisites in authorize, including whether the operation is still wanted. Returning anything except True denies publication. Cancelled and superseded pending uploads cannot publish.
+- Reads verify SHA-256 and length in 64 KiB chunks before exposing a temporary snapshot. Data above 1 MiB spills to disk. Allow temporary capacity and account for backend buffering. A digest checks against database metadata. It cannot prevent tampering or recover deleted bytes.
+- Choose a stable storage alias with storage= on reserve. For S3 install `.[s3]`. Use private, exclusive keys. Returned storage renames are recorded if acknowledged. A crash before a rename is recorded can orphan an object. Cancellation and stale writes leave bytes for manual review. No automatic purge, provider-version restore or retention enforcement yet.
+- Optional `.[attachments]` supports documents.import_attachment(tenant, token, attachment) instead of write. It copies an authorized completed source to independent storage. Finalize separately.
+
+## Tests
+
+Run `python -m django test tests --settings=tests.settings` for SQLite (single writer). For disposable PostgreSQL 16 with local disk and RustFS, install `python -m pip install '.[s3,attachments]' 'psycopg[binary]>=3.2'` and run `sh servers.sh` with Podman. The server suite races publishers and exits a child immediately after storage saves the file, before acknowledgment.
+
 ## M1 comparison
 
 [Experiment, setup and results](experiments/m1/README.md) · We tested FileField, django-attachments-framework and two staged upload variants on local disk and RustFS via django-storages. All four retrieved the signed revision after a correction. Only the staged variants retained enough business metadata to recover automatically after rollback and detect changed bytes.
