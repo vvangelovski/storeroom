@@ -1,0 +1,16 @@
+simulated receipt disk ('field', 2, '4a3cdfae6f291c8f544daea5b72905cf9e74c1ed427d831ad0d7ca00c73c794d')
+disk field pinned v2 OK, scope OK, untracked object returned altered bytes
+simulated receipt disk ('framework', 5, '4a3cdfae6f291c8f544daea5b72905cf9e74c1ed427d831ad0d7ca00c73c794d')
+disk framework pinned v2 OK, scope OK, pending attachment, business link rolled back returned altered bytes
+simulated receipt disk ('staged', 8, '4a3cdfae6f291c8f544daea5b72905cf9e74c1ed427d831ad0d7ca00c73c794d')
+disk staged pinned v2 OK, scope OK, recovered v4 twice, one revision blocked
+simulated receipt disk ('framework-staged', 13, '4a3cdfae6f291c8f544daea5b72905cf9e74c1ed427d831ad0d7ca00c73c794d')
+disk framework-staged pinned v2 OK, scope OK, recovered v4 twice, one revision blocked
+simulated receipt s3 ('field', 2, '4a3cdfae6f291c8f544daea5b72905cf9e74c1ed427d831ad0d7ca00c73c794d')
+s3 field pinned v2 OK, scope OK, untracked object returned altered bytes
+simulated receipt s3 ('framework', 5, '4a3cdfae6f291c8f544daea5b72905cf9e74c1ed427d831ad0d7ca00c73c794d')
+s3 framework pinned v2 OK, scope OK, pending attachment, business link rolled back returned altered bytes
+simulated receipt s3 ('staged', 8, '4a3cdfae6f291c8f544daea5b72905cf9e74c1ed427d831ad0d7ca00c73c794d')
+s3 staged pinned v2 OK, scope OK, recovered v4 twice, one revision blocked
+simulated receipt s3 ('framework-staged', 13, '4a3cdfae6f291c8f544daea5b72905cf9e74c1ed427d831ad0d7ca00c73c794d')
+s3 framework-staged pinned v2 OK, scope OK, recovered v4 twice, one revision blocked

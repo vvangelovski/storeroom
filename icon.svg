@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <title>Storeroom</title>
+  <rect width="100" height="100" rx="21" fill="#08776F"/>
+  <rect x="15" y="22" width="70" height="14" rx="4" fill="white"/>
+  <path d="M20 41H80V73Q80 79 74 79H26Q20 79 20 73Z" fill="white"/>
+  <rect x="37" y="50" width="26" height="7" rx="3.5" fill="#08776F"/>
+</svg>
