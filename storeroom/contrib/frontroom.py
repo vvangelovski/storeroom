@@ -45,10 +45,14 @@ def upload(request):
             digest=checksum.hexdigest(),
             size=content.size,
             content=content,
+            filename=content.name,
+            author=actor,
             authorize=lambda t, k, n: (
                 _scope(request) == (tenant, actor) and resolver(request) == (k, n)
             ),
         )
+    except ValueError:
+        return JsonResponse({"error": "invalid"}, status=400)
     except PermissionError:
         raise PermissionDenied from None
     except (Conflict, Unverified):

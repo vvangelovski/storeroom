@@ -14,6 +14,9 @@ def submit(
     content,
     authorize,
     storage="default",
+    filename="",
+    content_type="application/octet-stream",
+    author="",
 ):
     if authorize(tenant, key, expected) is not True:
         raise PermissionError
@@ -25,6 +28,9 @@ def submit(
         digest=digest,
         size=size,
         storage=storage,
+        filename=filename,
+        content_type=content_type,
+        author=author,
     )
     if intent.state == "reserved":
         documents.write(tenant, intent.pk, content)

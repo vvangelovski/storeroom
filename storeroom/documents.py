@@ -26,7 +26,19 @@ def _outside():
         raise RuntimeError("Reserve and write outside application transactions")
 
 
-def reserve(*, tenant, key, request, expected, digest, size, storage="default"):
+def reserve(
+    *,
+    tenant,
+    key,
+    request,
+    expected,
+    digest,
+    size,
+    storage="default",
+    filename="",
+    content_type="application/octet-stream",
+    author="",
+):
     _outside()
     for value in (tenant, key, request, storage):
         if (
@@ -44,12 +56,36 @@ def reserve(*, tenant, key, request, expected, digest, size, storage="default"):
         or not re.fullmatch("[a-f0-9]{64}", digest)
     ):
         raise ValueError("Invalid upload metadata")
+    if (
+        not isinstance(filename, str)
+        or len(filename) > 255
+        or filename in (".", "..")
+        or not isinstance(author, str)
+        or len(author) > 128
+        or any(ord(c) < 32 or ord(c) == 127 for c in filename + author)
+        or "/" in filename
+        or chr(92) in filename
+        or not isinstance(content_type, str)
+        or len(content_type) > 128
+        or not re.fullmatch(
+            r"[a-zA-Z0-9][a-zA-Z0-9.+_-]*/[a-zA-Z0-9][a-zA-Z0-9.+_-]*", content_type
+        )
+    ):
+        raise ValueError("Invalid revision metadata")
     storages[storage]
     with transaction.atomic():
         doc, _ = Document.objects.select_for_update().get_or_create(
             tenant=tenant, key=key
         )
-        intent = dict(expected=expected, digest=digest, size=size, storage=storage)
+        intent = dict(
+            expected=expected,
+            digest=digest,
+            size=size,
+            storage=storage,
+            filename=filename,
+            content_type=content_type,
+            author=author,
+        )
         old = Upload.objects.filter(document=doc, request=request).first()
         if old:
             if any(getattr(old, k) != v for k, v in intent.items()):

@@ -84,3 +84,57 @@ class Downloads(TransactionTestCase):
         self.assertEqual(self.client.get(self.url).status_code, 404)
         default_storage.save(self.row.name, ContentFile(b"forged"))
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_ranges(self):
+        for header, want in [
+            ("bytes=1-3", b"ign"),
+            ("bytes=-2", b"ed"),
+            ("bytes=3-", b"ned"),
+            ("bytes=4-100", b"ed"),
+        ]:
+            r = self.client.get(self.url, HTTP_RANGE=header)
+            self.assertEqual(r.status_code, 206)
+            self.assertEqual(b"".join(r.streaming_content), want)
+            self.assertEqual(int(r["Content-Length"]), len(want))
+        for invalid in (
+            "bytes=6-",
+            "bytes=-0",
+            "bytes=3-1",
+            "bytes=0-2,4-5",
+            "bytes=-",
+        ):
+            r = self.client.get(self.url, HTTP_RANGE=invalid)
+            self.assertEqual(r.status_code, 416)
+            self.assertEqual(r["Content-Range"], "bytes */6")
+        self.assertEqual(self.client.head(self.url)["Content-Length"], "6")
+        Session.actor = 9
+        self.assertEqual(
+            self.client.get(self.url, HTTP_RANGE="bytes=-2").status_code, 404
+        )
+
+    def test_metadata_response(self):
+        from storeroom import documents
+        from hashlib import sha256
+
+        row = documents.reserve(
+            tenant="shop",
+            key="agreement",
+            request="two",
+            expected=1,
+            size=3,
+            digest=sha256(b"pdf").hexdigest(),
+            filename="record.pdf",
+            content_type="application/pdf",
+            author="1",
+        )
+        write("shop", row.pk, ContentFile(b"pdf"))
+        publish(row)
+        link = download_url(self.request, "agreement", 2)
+        response = self.client.get(link)
+        self.assertIn("record.pdf", response["Content-Disposition"])
+        self.assertEqual(response["Content-Type"], "application/octet-stream")
+        response.close()
+        with self.settings(STOREROOM_DOWNLOAD_TYPES=["application/pdf"]):
+            response = self.client.get(link, HTTP_RANGE="bytes=1-")
+            self.assertEqual(response["Content-Type"], "application/pdf")
+            self.assertEqual(b"".join(response.streaming_content), b"df")

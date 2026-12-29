@@ -102,6 +102,36 @@ def promote(tenant, token, replica_id, *, apply=False):
         setattr(candidate, k, v)
     _verify(candidate)
     if apply and _location(row) != _location(replica):
+        if row.locked_until and row.locked_until > timezone.now():
+            raise Conflict("Cannot replace a protected version")
         Replica.objects.create(upload=row, **_location(row))
         Upload.objects.filter(pk=row.pk).update(**_location(replica))
     return replica
+
+
+def enforce(tenant, token, until, *, apply=False):
+    """Preview or extend COMPLIANCE retention on a pinned object. Never shorten."""
+    from .versions import feature
+
+    _outside()
+    if timezone.is_naive(until) or until <= timezone.now():
+        raise ValueError("Use a future aware time")
+    with transaction.atomic():
+        row = _row(tenant, token)
+        if not row.version:
+            raise Conflict("Retention requires a fixed version")
+        inspect = feature(row.storage, "retention")
+        protect = feature(row.storage, "protect")
+        actual = inspect(row.name, row.version)
+        if any(t and until < t for t in (row.locked_until, row.retain_until)):
+            raise Conflict("Cannot shorten retention")
+        if not apply:
+            return actual
+        if not actual or actual < until:
+            protect(row.name, row.version, until)
+            actual = inspect(row.name, row.version)
+        if not actual or actual < until:
+            raise Conflict("Provider did not confirm retention")
+        row.locked_until = row.retain_until = actual
+        row.save(update_fields=["locked_until", "retain_until"])
+        return actual
