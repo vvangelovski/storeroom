@@ -5,6 +5,7 @@ import re
 from tempfile import SpooledTemporaryFile
 from django.core.files.storage import storages
 from django.db import transaction
+from .versions import latest, source as object_source
 from .models import Document, Upload, Revision
 
 
@@ -73,8 +74,11 @@ def write(tenant, token, content):
         raise Conflict("Already attempted. Verify or cancel this upload.")
     actual = storages[row.storage].save(row.name, content)
     # A backend may allocate another name. Preserve it even on cancellation.
-    Upload.objects.filter(pk=row.pk).update(name=actual)
-    Upload.objects.filter(pk=row.pk, state="writing").update(state="stored")
+    Upload.objects.filter(pk=row.pk, state="writing").update(name=actual)
+    version = latest(row.storage, actual)
+    Upload.objects.filter(pk=row.pk, state="writing").update(
+        state="stored", version=version
+    )
 
 
 def cancel(tenant, token):
@@ -88,12 +92,9 @@ def cancel(tenant, token):
 
 
 def _verify(row, out=None):
-    storage = storages[row.storage]
-    if not storage.exists(row.name):
-        raise MissingObject("Missing object")
     total = 0
     checksum = sha256()
-    with storage.open(row.name, "rb") as source:
+    with object_source(row) as source:
         while data := source.read(65536):
             total += len(data)
             if total > row.size:
@@ -110,13 +111,21 @@ def finalize(tenant, token, *, authorize):
     row = _lookup(tenant, token)
     if row.state not in ("writing", "stored", "published"):
         raise Conflict(row.state)
+    version = row.version
+    if row.state == "writing":
+        row.version = latest(row.storage, row.name)
     _verify(row)
     with transaction.atomic():
         doc = Document.objects.select_for_update().get(
             pk=row.document_id, tenant=tenant
         )
         current = Upload.objects.select_for_update().get(pk=token, document=doc)
-        if current.name != row.name or current.state == "cancelled":
+        if (
+            current.name != row.name
+            or current.state == "cancelled"
+            or current.withdrawn
+            or (current.version != version and current.version != row.version)
+        ):
             raise Conflict("Upload changed")
         if authorize(doc, current) is not True:
             raise PermissionError("Publication denied")
@@ -130,14 +139,18 @@ def finalize(tenant, token, *, authorize):
             document=doc, number=doc.head, upload=current
         )
         current.state = "published"
-        current.save(update_fields=["state"])
+        current.version = row.version
+        current.save(update_fields=["state", "version"])
         return revision
 
 
 def open_revision(tenant, key, number):
     """Return a verified snapshot. Close it with a with statement."""
     rev = Revision.objects.select_related("upload").get(
-        document__tenant=tenant, document__key=key, number=number
+        document__tenant=tenant,
+        document__key=key,
+        number=number,
+        upload__withdrawn=None,
     )
     out = SpooledTemporaryFile(max_size=1024 * 1024)
     try:

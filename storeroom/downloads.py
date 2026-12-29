@@ -47,7 +47,10 @@ def _authorize(request, tenant, **lookup):
         raise PermissionDenied
     try:
         revision = Revision.objects.select_related("document").get(
-            document__tenant=tenant, upload__state="published", **lookup
+            document__tenant=tenant,
+            upload__state="published",
+            upload__withdrawn=None,
+            **lookup,
         )
     except Revision.DoesNotExist:
         raise PermissionDenied from None

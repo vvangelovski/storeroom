@@ -18,6 +18,10 @@ class Upload(models.Model):
     expected = models.PositiveBigIntegerField()
     storage = models.CharField(max_length=128)
     name = models.CharField(max_length=512)
+    version = models.TextField(blank=True, default="")
+    retain_until = models.DateTimeField(null=True)
+    withdrawn = models.DateTimeField(null=True)
+    withdrawn_by = models.CharField(max_length=128, blank=True, default="")
     digest = models.CharField(max_length=64)
     size = models.PositiveBigIntegerField()
     state = models.CharField(max_length=16, default="reserved")
@@ -35,3 +39,23 @@ class Revision(models.Model):
 
     class Meta:
         unique_together = (("document", "number"),)
+
+
+class Replica(models.Model):
+    upload = models.ForeignKey(Upload, on_delete=models.PROTECT)
+    storage = models.CharField(max_length=128)
+    name = models.CharField(max_length=512)
+    version = models.TextField(blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+
+class Hold(models.Model):
+    upload = models.ForeignKey(Upload, on_delete=models.PROTECT)
+    reference = models.CharField(max_length=128)
+    actor = models.CharField(max_length=128)
+    created = models.DateTimeField(auto_now_add=True)
+    released = models.DateTimeField(null=True)
+    released_by = models.CharField(max_length=128, blank=True)
+
+    class Meta:
+        unique_together = (("upload", "reference"),)

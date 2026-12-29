@@ -38,5 +38,6 @@ for attempt in range(40):
     except EndpointConnectionError:
         time.sleep(.5)
 client.create_bucket(Bucket=storage.bucket_name)
+client.put_bucket_versioning(Bucket=storage.bucket_name,VersioningConfiguration={"Status":"Enabled"})
 PY
 python -m django test tests --settings=tests.settings

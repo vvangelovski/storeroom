@@ -38,3 +38,10 @@ if os.getenv("STOREROOM_S3"):
             ),
         )
     }
+STORAGES = globals().get(
+    "STORAGES", {"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}}
+)
+STORAGES["backup"] = {
+    "BACKEND": "django.core.files.storage.FileSystemStorage",
+    "OPTIONS": {"location": root.name + "/backup"},
+}

@@ -17,3 +17,6 @@ attachments=["django-attachments-framework==0.1.0"]
 
 [tool.setuptools.packages.find]
 include=["storeroom*"]
+
+[tool.setuptools.package-data]
+storeroom=["templates/storeroom/*.html"]
