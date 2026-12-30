@@ -1,4 +1,5 @@
 import uuid
+
 from django.db import models
 
 
@@ -6,6 +7,21 @@ class Document(models.Model):
     tenant = models.CharField(max_length=128)
     key = models.CharField(max_length=128)
     head = models.PositiveBigIntegerField(default=0)
+
+    def history(self):
+        return self.revision_set.filter(upload__withdrawn=None).order_by("-number")
+
+    def open(self, number):
+        from .documents import open_revision
+
+        return open_revision(self.tenant, self.key, number)
+
+    def publish(self, source, **kwargs):
+        from .api import publish
+
+        revision = publish(self.tenant, self.key, source, **kwargs)
+        self.refresh_from_db(fields=["head"])
+        return revision
 
     class Meta:
         unique_together = (("tenant", "key"),)
@@ -19,6 +35,8 @@ class Upload(models.Model):
     storage = models.CharField(max_length=128)
     name = models.CharField(max_length=512)
     version = models.TextField(blank=True, default="")
+    native_id = models.TextField(blank=True, default="")
+    initial_storage = models.CharField(max_length=128, blank=True, default="")
     filename = models.CharField(max_length=255, blank=True, default="")
     content_type = models.CharField(max_length=128, default="application/octet-stream")
     author = models.CharField(max_length=128, blank=True, default="")
@@ -63,3 +81,31 @@ class Hold(models.Model):
 
     class Meta:
         unique_together = (("upload", "reference"),)
+
+
+class Part(models.Model):
+    upload = models.ForeignKey(Upload, on_delete=models.CASCADE)
+    number = models.PositiveIntegerField()
+    digest = models.CharField(max_length=64)
+    data = models.BinaryField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = (("upload", "number"),)
+
+
+class Quota(models.Model):
+    tenant = models.CharField(max_length=128, primary_key=True)
+    limit = models.PositiveBigIntegerField()
+
+
+class Event(models.Model):
+    revision = models.OneToOneField(Revision, on_delete=models.PROTECT)
+    created = models.DateTimeField(auto_now_add=True)
+    delivered = models.DateTimeField(null=True)
+    attempts = models.PositiveIntegerField(default=0)
+    available = models.DateTimeField(db_index=True)
+    lease = models.UUIDField(null=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["delivered", "available"])]

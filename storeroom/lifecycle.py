@@ -2,12 +2,14 @@
 
 from copy import copy
 from uuid import uuid4
+
 from django.core.files import File
 from django.core.files.storage import storages
 from django.db import transaction
 from django.utils import timezone
-from .documents import Conflict, _verify, _outside, open_revision
-from .models import Upload, Hold, Replica
+
+from .documents import Conflict, _outside, _verify, open_revision
+from .models import Hold, Replica, Upload
 from .versions import latest
 
 
@@ -105,7 +107,9 @@ def promote(tenant, token, replica_id, *, apply=False):
         if row.locked_until and row.locked_until > timezone.now():
             raise Conflict("Cannot replace a protected version")
         Replica.objects.create(upload=row, **_location(row))
-        Upload.objects.filter(pk=row.pk).update(**_location(replica))
+        Upload.objects.filter(pk=row.pk).update(
+            initial_storage=row.initial_storage or row.storage, **_location(replica)
+        )
     return replica
 
 

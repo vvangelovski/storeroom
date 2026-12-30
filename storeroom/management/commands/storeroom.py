@@ -1,11 +1,13 @@
 import json
 from datetime import timedelta
 from uuid import UUID
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 from django.utils.module_loading import import_string
-from storeroom.documents import finalize, Conflict, Unverified
+
+from storeroom.documents import Conflict, Unverified, finalize
 from storeroom.models import Upload
 from storeroom.recovery import inspect_upload
 
@@ -42,7 +44,16 @@ class Command(BaseCommand):
         if token:
             rows = rows.filter(pk=token)
         elif action == "reconcile":
-            rows = rows.filter(state__in=("writing", "stored", "reserved"))
+            rows = rows.filter(
+                state__in=(
+                    "writing",
+                    "stored",
+                    "reserved",
+                    "staging",
+                    "native",
+                    "quarantined",
+                )
+            )
         count = issues = 0
         for row in rows.iterator(chunk_size=100):
             count += 1
@@ -83,7 +94,12 @@ class Command(BaseCommand):
                     revision=revision.number,
                     head=revision.document.head,
                 )
-            if result.get("content") in ("missing", "mismatch", "unavailable"):
+            if result.get("content") in (
+                "missing",
+                "mismatch",
+                "unavailable",
+                "quarantined",
+            ):
                 issues += 1
             self.stdout.write(json.dumps(result))
         if token and not count:

@@ -4,17 +4,25 @@
 
 Versioned documents and recoverable uploads for Django applications.
 
-**M19 development prototype** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+**0.1.0a1 · M70 local candidate** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
 
 [Run the getting-started tutorial](docs/getting-started.md) · [Operations and integration guide](docs/operations.md)
 
+[Django fields, forms, imports and async access](docs/application.md) · [Native multipart, quotas, scanning and workers](docs/production.md)
+
 [Direct uploads, metadata, ranges and storage retention](docs/transfers.md)
+
+[Resumable uploads and disaster recovery](docs/maintenance.md) · [Local benchmark and raw samples](experiments/m70/README.md) · [Upgrade and release checks](docs/alpha.md)
+
+Use a single write for ordinary files. Choose resumable staging when clients need to retry individual parts and you can budget for temporary database storage. For direct browser-to-S3 transfers, use the versioned PUT flow.
+
+Run `python -m examples.contracts` from the checkout for a disposable two-tenant recovery drill. It signs and corrects a contract, attaches evidence, recovers a damaged primary and delivers publication events.
 
 ## Recover an interrupted upload
 
 Use `python manage.py storeroom reconcile --tenant north --older-than 900`
 to preview pending uploads. [Inspect, verify and recover one upload](docs/recovery.md)
-with a fresh authorization check. No command deletes stored content.
+with a fresh authorization check. Reconciliation preserves stored content. The separate maintenance command can expire sessions and collect temporary SQL parts.
 
 ## Protected downloads
 
@@ -54,15 +62,20 @@ from storeroom import documents
 
 data = b"signed agreement"
 intent = documents.reserve(
-    tenant="north", key="agreement-42", request="sign-42",
-    expected=0, digest=sha256(data).hexdigest(), size=len(data),
+    tenant="north",
+    key="agreement-42",
+    request="sign-42",
+    expected=0,
+    digest=sha256(data).hexdigest(),
+    size=len(data),
 )
 if intent.state == "reserved":
     documents.write("north", intent.pk, ContentFile(data))
 
 # The demo checks a scope only. Supply your own current actor and business policy.
 revision = documents.finalize(
-    "north", intent.pk,
+    "north",
+    intent.pk,
     authorize=lambda doc, upload: doc.tenant == "north" and doc.key == "agreement-42",
 )
 with documents.open_revision("north", "agreement-42", revision.number) as snapshot:

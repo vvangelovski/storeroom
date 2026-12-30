@@ -1,0 +1,4 @@
+{"bytes": 65536, "operation": "write", "queries": 18, "peak": 201958, "opens": 1, "saves": 1, "exists": 2}
+{"bytes": 65536, "operation": "read", "queries": 1, "peak": 214348, "opens": 1, "saves": 0, "exists": 1}
+{"bytes": 8388608, "operation": "write", "queries": 18, "peak": 159320, "opens": 1, "saves": 1, "exists": 2}
+{"bytes": 8388608, "operation": "read", "queries": 1, "peak": 148694, "opens": 1, "saves": 0, "exists": 1}

@@ -2,7 +2,6 @@
 
 import json
 import re
-from django.utils.http import content_disposition_header
 from uuid import UUID
 
 from django.conf import settings
@@ -11,10 +10,11 @@ from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404, HttpResponse, StreamingHttpResponse
 from django.urls import reverse
 from django.utils.cache import patch_cache_control
+from django.utils.http import content_disposition_header
 from django.utils.module_loading import import_string
 from django.views.decorators.http import require_safe
 
-from .documents import open_revision, Unverified
+from .documents import Unverified, open_revision
 from .models import Revision
 
 

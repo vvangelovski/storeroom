@@ -4,7 +4,9 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.shortcuts import render
 from django.urls import path
+
 from ..models import Upload
+from ..workers import metrics
 
 
 class StoreroomMixin:
@@ -34,6 +36,7 @@ class StoreroomMixin:
             {
                 **self.each_context(request),
                 "title": "Document uploads",
+                "metrics": metrics(tenant),
                 "page": Paginator(rows, 50).get_page(request.GET.get("page")),
                 "state": state or "",
             },

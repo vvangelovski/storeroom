@@ -1,15 +1,18 @@
 import tracemalloc
 from hashlib import sha256
 from tempfile import TemporaryFile
+
 from django.core.files import File
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TransactionTestCase, override_settings, Client
+from django.test import Client, TransactionTestCase, override_settings
 from django.urls import path
-from .test_downloads import Session
+
 from storeroom.contrib.fieldroom import submit
 from storeroom.contrib.frontroom import upload
+from storeroom.documents import Conflict, open_revision
 from storeroom.models import Revision
-from storeroom.documents import open_revision, Conflict
+
+from .test_downloads import Session
 
 urlpatterns = [path("upload/", upload)]
 

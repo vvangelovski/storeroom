@@ -1,12 +1,19 @@
 """Trusted application API. Authorize tenant and document in the caller."""
 
-from hashlib import sha256
 import re
-from tempfile import SpooledTemporaryFile
+from hashlib import sha256
+from io import BytesIO
+from tempfile import TemporaryFile
+
+from django.conf import settings
 from django.core.files.storage import storages
 from django.db import transaction
-from .versions import latest, source as object_source
-from .models import Document, Upload, Revision
+from django.utils import timezone
+from django.utils.module_loading import import_string
+
+from .models import Document, Event, Quota, Revision, Upload
+from .versions import latest
+from .versions import source as object_source
 
 
 class Conflict(Exception):
@@ -38,6 +45,7 @@ def reserve(
     filename="",
     content_type="application/octet-stream",
     author="",
+    authorize=None,
 ):
     _outside()
     for value in (tenant, key, request, storage):
@@ -49,9 +57,9 @@ def reserve(
         ):
             raise ValueError("Invalid identifier")
     if (
-        type(expected) != int
+        type(expected) is not int
         or expected < 0
-        or type(size) != int
+        or type(size) is not int
         or size < 0
         or not re.fullmatch("[a-f0-9]{64}", digest)
     ):
@@ -74,7 +82,12 @@ def reserve(
         raise ValueError("Invalid revision metadata")
     storages[storage]
     with transaction.atomic():
-        doc, _ = Document.objects.select_for_update().get_or_create(
+        quota = (
+            Quota.objects.select_for_update().filter(pk=tenant).first()
+            if getattr(settings, "STOREROOM_QUOTAS", False)
+            else None
+        )
+        doc, created = Document.objects.select_for_update().get_or_create(
             tenant=tenant, key=key
         )
         intent = dict(
@@ -86,15 +99,30 @@ def reserve(
             content_type=content_type,
             author=author,
         )
-        old = Upload.objects.filter(document=doc, request=request).first()
+        old = (
+            None
+            if created
+            else Upload.objects.filter(document=doc, request=request).first()
+        )
         if old:
-            if any(getattr(old, k) != v for k, v in intent.items()):
+            original = {k: getattr(old, k) for k in intent}
+            original["storage"] = old.initial_storage or old.storage
+            if original != intent:
                 raise Conflict("Request reused with different metadata")
+            if authorize is not None and authorize(doc, old) is not True:
+                raise PermissionError
             return old
         if doc.head != expected:
             raise Conflict("Stale head")
-        row = Upload(document=doc, request=request, **intent)
+        if quota:
+            from .policies import usage
+
+            if usage(tenant)["charged"] + size > quota.limit:
+                raise Conflict("Tenant quota exceeded")
+        row = Upload(document=doc, request=request, initial_storage=storage, **intent)
         row.name = f"storeroom/{row.pk.hex}"
+        if authorize is not None and authorize(doc, row) is not True:
+            raise PermissionError
         row.save(force_insert=True)
         return row
 
@@ -108,9 +136,14 @@ def write(tenant, token, content):
     row = _lookup(tenant, token)
     if not Upload.objects.filter(pk=row.pk, state="reserved").update(state="writing"):
         raise Conflict("Already attempted. Verify or cancel this upload.")
+    _store(row, content)
+
+
+def _store(row, content):
     actual = storages[row.storage].save(row.name, content)
     # A backend may allocate another name. Preserve it even on cancellation.
-    Upload.objects.filter(pk=row.pk, state="writing").update(name=actual)
+    if actual != row.name:
+        Upload.objects.filter(pk=row.pk, state="writing").update(name=actual)
     version = latest(row.storage, actual)
     Upload.objects.filter(pk=row.pk, state="writing").update(
         state="stored", version=version
@@ -121,10 +154,10 @@ def cancel(tenant, token):
     row = _lookup(tenant, token)
     if (
         not Upload.objects.filter(pk=row.pk)
-        .exclude(state="published")
+        .exclude(state__in=("published", "native"))
         .update(state="cancelled")
     ):
-        raise Conflict("Already published")
+        raise Conflict("Published or requires native.abort")
 
 
 def _verify(row, out=None):
@@ -150,7 +183,20 @@ def finalize(tenant, token, *, authorize):
     version = row.version
     if row.state == "writing":
         row.version = latest(row.storage, row.name)
-    _verify(row)
+    scanner = getattr(settings, "STOREROOM_SCANNER", None)
+    if scanner is not None and row.state != "published":
+        if isinstance(scanner, str):
+            scanner = import_string(scanner)
+        with _snapshot(row) as stream:
+            verdict = scanner(stream)
+        if verdict is not True:
+            if verdict is False:
+                Upload.objects.filter(pk=token, state__in=["stored", "writing"]).update(
+                    state="quarantined"
+                )
+            raise Unverified("Scanner did not approve")
+    else:
+        _verify(row)
     with transaction.atomic():
         doc = Document.objects.select_for_update().get(
             pk=row.document_id, tenant=tenant
@@ -158,7 +204,8 @@ def finalize(tenant, token, *, authorize):
         current = Upload.objects.select_for_update().get(pk=token, document=doc)
         if (
             current.name != row.name
-            or current.state == "cancelled"
+            or current.storage != row.storage
+            or current.state not in ("writing", "stored", "published")
             or current.withdrawn
             or (current.version != version and current.version != row.version)
         ):
@@ -177,20 +224,61 @@ def finalize(tenant, token, *, authorize):
         current.state = "published"
         current.version = row.version
         current.save(update_fields=["state", "version"])
+        if getattr(settings, "STOREROOM_OUTBOX", False):
+            Event.objects.create(revision=revision, available=timezone.now())
         return revision
 
 
 def open_revision(tenant, key, number):
     """Return a verified snapshot. Close it with a with statement."""
-    rev = Revision.objects.select_related("upload").get(
-        document__tenant=tenant,
-        document__key=key,
-        number=number,
-        upload__withdrawn=None,
-    )
-    out = SpooledTemporaryFile(max_size=1024 * 1024)
+    return _snapshot(_revision(tenant, key, number))
+
+
+def _revision(tenant, key, number):
     try:
-        _verify(rev.upload, out)
+        return Upload.objects.only("name", "size", "digest", "version", "storage").get(
+            document__tenant=tenant,
+            document__key=key,
+            revision__number=number,
+            withdrawn=None,
+            state="published",
+        )
+    except Upload.DoesNotExist:
+        raise Revision.DoesNotExist from None
+
+
+def read_bytes(tenant, key, number, *, limit=8 * 1024 * 1024):
+    """Verify in memory before returning. Limit is an explicit per-call RAM budget."""
+    if type(limit) is not int or limit < 0:
+        raise ValueError("Expected a nonnegative byte limit")
+    row = _revision(tenant, key, number)
+    if row.size > limit:
+        raise ValueError("Revision exceeds memory budget")
+    with object_source(row) as stream:
+        data = stream.read(row.size + 1)
+        if len(data) < row.size:
+            blocks = BytesIO()
+            blocks.write(data)
+            remaining = row.size - len(data)
+            while remaining and (block := stream.read(remaining)):
+                if len(block) > remaining:
+                    raise Unverified("Unexpected size")
+                blocks.write(block)
+                remaining -= len(block)
+            data = blocks.getvalue()
+        if (
+            len(data) != row.size
+            or stream.read(1)
+            or sha256(data).hexdigest() != row.digest
+        ):
+            raise Unverified("Content mismatch")
+    return data
+
+
+def _snapshot(row):
+    out = BytesIO() if row.size <= 1024 * 1024 else TemporaryFile()
+    try:
+        _verify(row, out)
         out.seek(0)
         return out
     except BaseException:

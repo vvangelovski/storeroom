@@ -1,7 +1,7 @@
 # Operating Storeroom
 
 Follow [the tutorial](getting-started.md) first. Stop old writers and readers
-before migrating through 0003_metadata_and_retention. Old readers do not enforce withdrawal.
+before migrating through [the latest migration](alpha.md). Old readers do not enforce withdrawal.
 The trusted Python API runs on the default database. Authorize each call
 and derive tenant and actor in the application. Use private storage aliases.
 

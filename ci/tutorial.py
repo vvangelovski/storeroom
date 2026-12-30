@@ -1,9 +1,9 @@
 """Run the published tutorial using just the installed wheel."""
 
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 doc = root / "docs/getting-started.md"
