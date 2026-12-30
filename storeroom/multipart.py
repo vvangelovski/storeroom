@@ -3,11 +3,13 @@
 from hashlib import sha256
 from tempfile import TemporaryFile
 
+from django.conf import settings
 from django.core.files import File
 from django.db import transaction
 
 from . import documents as d
 from .models import Part, Upload
+from .stage import backend
 
 CHUNK = 4 * 1024 * 1024
 
@@ -43,12 +45,22 @@ def put(tenant, token, number, data, *, digest, authorize):
         if row.state == "reserved":
             row.state = "staging"
             row.save(update_fields=["state"])
-        part, created = Part.objects.only("digest").get_or_create(
-            upload=row, number=number, defaults={"data": data, "digest": digest}
+        part = Part.objects.only("digest").filter(upload=row, number=number).first()
+        if part:
+            if part.digest != digest:
+                raise d.Conflict("Part is immutable")
+            return False
+        stage = getattr(settings, "STOREROOM_STAGE", "")
+        locator = backend(stage).put(data) if stage else ""
+        Part.objects.create(
+            upload=row,
+            number=number,
+            digest=digest,
+            stage=stage,
+            locator=locator,
+            data=b"" if stage else data,
         )
-        if part.digest != digest:
-            raise d.Conflict("Part is immutable")
-        return created
+        return True
 
 
 def status(tenant, token, *, authorize):
@@ -67,10 +79,13 @@ def assemble(tenant, token, *, authorize):
     row = _pending(tenant, token, authorize)
     checksum = sha256()
     with TemporaryFile() as out:
-        parts = row.part_set.order_by("number").values_list("number", "data")
-        for expected, (number, data) in enumerate(parts.iterator(chunk_size=1)):
-            if expected != number:
+        parts = row.part_set.order_by("number")
+        for expected, part in enumerate(parts.iterator(chunk_size=1)):
+            if expected != part.number:
                 raise d.Conflict("Missing part")
+            data = backend(part.stage).read(part.locator) if part.stage else part.data
+            if len(data) != min(CHUNK, row.size - expected * CHUNK):
+                raise d.Unverified("Damaged part")
             checksum.update(data)
             out.write(data)
         if out.tell() != row.size:

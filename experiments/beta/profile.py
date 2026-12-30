@@ -1,14 +1,18 @@
 """Run only on disposable tests.settings PostgreSQL."""
 
-import json, os, time, tracemalloc
+import json
+import os
+import time
+import tracemalloc
 from collections import Counter
 from hashlib import sha256
-from uuid import uuid4
 from unittest.mock import patch
+from uuid import uuid4
+
 import django
-from django.core.management import call_command
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.core.management import call_command
 from django.db import connection
 
 
@@ -27,7 +31,9 @@ def main():
         raise RuntimeError
     django.setup()
     from django.conf import settings
-    from storeroom import documents as d, multipart as mp
+
+    from storeroom import documents as d
+    from storeroom import multipart as mp
 
     call_command("migrate", verbosity=0)
     data = b"x" * (8 << 20)
@@ -39,6 +45,7 @@ def main():
         return True
 
     counts = Counter()
+    key = ""
 
     def trace(execute, sql, params, many, context):
         counts[sql.split()[0]] += 1

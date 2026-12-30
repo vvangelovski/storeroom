@@ -84,6 +84,8 @@ class Hold(models.Model):
 
 
 class Part(models.Model):
+    stage = models.CharField(max_length=128, default="", blank=True)
+    locator = models.TextField(default="", blank=True)
     upload = models.ForeignKey(Upload, on_delete=models.CASCADE)
     number = models.PositiveIntegerField()
     digest = models.CharField(max_length=64)

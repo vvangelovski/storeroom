@@ -28,6 +28,15 @@ def collect(tenant, token, *, age=timedelta(days=1), apply=False):
             return 0
         count = parts.count()
         if apply:
+            from .stage import backend
+
+            for alias, key in (
+                parts.exclude(stage="").values_list("stage", "locator").iterator()
+            ):
+                transaction.on_commit(
+                    lambda alias=alias, key=key: backend(alias).discard(key),
+                    robust=True,
+                )
             parts.delete()
         return count
 
