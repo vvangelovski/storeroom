@@ -1,0 +1,45 @@
+Name                                                                               Stmts   Miss  Cover   Missing
+----------------------------------------------------------------------------------------------------------------
+storeroom/__init__.py                                                                  0      0   100%
+storeroom/api.py                                                                      41      3    93%   28, 58, 79
+storeroom/apps.py                                                                      4      0   100%
+storeroom/contrib/__init__.py                                                          0      0   100%
+storeroom/contrib/backroom.py                                                         20      0   100%
+storeroom/contrib/fieldroom.py                                                         8      0   100%
+storeroom/contrib/frontroom.py                                                        41      8    80%   27, 32, 56-61
+storeroom/contrib/rest.py                                                             17      0   100%
+storeroom/contrib/rooms.py                                                            25      0   100%
+storeroom/direct.py                                                                   33      2    94%   27, 40
+storeroom/documents.py                                                               188      8    96%   59, 67, 114, 147, 184, 208, 299, 311
+storeroom/downloads.py                                                               112      4    96%   42, 87, 125, 166
+storeroom/fields.py                                                                   71      7    90%   12-15, 35, 41, 102
+storeroom/lifecycle.py                                                               101      2    98%   46, 131
+storeroom/maintenance.py                                                              85      3    96%   48-49, 70
+storeroom/management/__init__.py                                                       0      0   100%
+storeroom/management/commands/__init__.py                                              0      0   100%
+storeroom/management/commands/storeroom.py                                            60      3    95%   32, 87-88
+storeroom/management/commands/storeroom_import.py                                     39      5    87%   24, 28, 31, 45-46
+storeroom/management/commands/storeroom_maintenance.py                                50      2    96%   38, 82
+storeroom/management/commands/storeroom_move.py                                       37      2    95%   25, 42
+storeroom/management/commands/storeroom_worker.py                                     36      0   100%
+storeroom/migrations/0001_initial.py                                                   7      0   100%
+storeroom/migrations/0002_lifecycle.py                                                 5      0   100%
+storeroom/migrations/0003_metadata_and_retention.py                                    4      0   100%
+storeroom/migrations/0004_part.py                                                      5      0   100%
+storeroom/migrations/0005_quota_upload_initial_storage_upload_native_id_event.py       5      0   100%
+storeroom/migrations/0006_part_locator_part_stage.py                                   4      0   100%
+storeroom/migrations/0007_move.py                                                      5      0   100%
+storeroom/migrations/__init__.py                                                       0      0   100%
+storeroom/models.py                                                                   94      0   100%
+storeroom/moves.py                                                                    48      1    98%   60
+storeroom/multipart.py                                                                68      0   100%
+storeroom/native.py                                                                   77      8    90%   36, 41, 91, 108, 112, 124-126
+storeroom/policies.py                                                                 68      4    94%   55, 74, 77, 112
+storeroom/recovery.py                                                                 28      2    93%   17, 19
+storeroom/stage.py                                                                    42      2    95%   27, 61
+storeroom/ui.py                                                                       96      4    96%   88, 142, 160, 162
+storeroom/urls.py                                                                      4      0   100%
+storeroom/versions.py                                                                129      6    95%   54, 117, 143, 191-192, 223
+storeroom/workers.py                                                                  57      1    98%   71
+----------------------------------------------------------------------------------------------------------------
+TOTAL                                                                               1714     77    96%

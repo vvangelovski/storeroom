@@ -45,6 +45,22 @@ class Native(TransactionTestCase):
             )
         )
 
+    def test_provider_gate(self):
+        from experiments.beta.qualify import qualify
+        from storeroom import versions
+
+        with self.settings(STOREROOM_VERSIONED_ALIASES=[], STOREROOM_PROVIDERS={}):
+            with self.assertRaises(versions.Unsupported):
+                qualify("default", "local", expected={"read"})
+            self.assertNotIn("upload", qualify("default", "local", expected=set()))
+            report = qualify("default", "local", expected=set(), write=True)
+            self.assertFalse(report["primary"]["version"])
+        with self.settings(STOREROOM_PROVIDERS={"default": versions.Compatible}):
+            report = qualify(
+                "default", "local", expected={"latest", "read"}, write=True
+            )
+            self.assertTrue(report["primary"]["version"])
+
     def test_compatible(self):
         from storeroom import versions
 

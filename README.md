@@ -4,7 +4,9 @@
 
 Versioned documents and recoverable uploads for Django applications.
 
-**0.1.0a1 · M70 local candidate** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+**0.1.0b1 · M95 local candidate** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+
+[Browser uploads, history, provider migration and qualification](docs/beta.md) · [Open release gates](docs/candidate.md)
 
 [Run the getting-started tutorial](docs/getting-started.md) · [Operations and integration guide](docs/operations.md)
 
@@ -12,9 +14,9 @@ Versioned documents and recoverable uploads for Django applications.
 
 [Direct uploads, metadata, ranges and storage retention](docs/transfers.md)
 
-[Resumable uploads and disaster recovery](docs/maintenance.md) · [Local benchmark and raw samples](experiments/m70/README.md) · [Upgrade and release checks](docs/alpha.md)
+[Resumable uploads and disaster recovery](docs/maintenance.md) · [Local benchmark and raw samples](experiments/m70/README.md) · [Beta upgrade and runbooks](docs/beta.md) · [Local qualification](experiments/beta/README.md)
 
-Use a single write for ordinary files. Choose resumable staging when clients need to retry individual parts and you can budget for temporary database storage. For direct browser-to-S3 transfers, use the versioned PUT flow.
+Use a single write for ordinary files. Choose resumable staging when clients need to retry individual parts and you can budget for temporary SQL or filesystem storage. For direct browser-to-S3 transfers, use the versioned PUT flow.
 
 Run `python -m examples.contracts` from the checkout for a disposable two-tenant recovery drill. It signs and corrects a contract, attaches evidence, recovers a damaged primary and delivers publication events.
 
