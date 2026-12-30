@@ -17,7 +17,7 @@ from . import api
 from . import documents as d
 from . import multipart as mp
 from .downloads import _authorize, _scope, _setting
-from .models import Revision
+from .models import Revision, Upload
 
 
 def view(fn):
@@ -86,7 +86,7 @@ def files(request):
         return JsonResponse({}, status=400)
     except PermissionError:
         raise PermissionDenied from None
-    except (d.Conflict, d.Unverified):
+    except (d.Conflict, d.Unverified, Revision.DoesNotExist, Upload.DoesNotExist):
         return JsonResponse({}, status=409)
 
 
@@ -123,14 +123,22 @@ def history(request, document):
                 author=actor,
             )
             return HttpResponseRedirect(request.path)
-        rows = Revision.objects.filter(
-            document_id=document, document__tenant=tenant, upload__withdrawn=None
-        ).order_by("-number")
+        can_read = _setting("STOREROOM_CAN_DOWNLOAD")
+        if not callable(can_read):
+            raise PermissionDenied
+        rows = (
+            Revision.objects.select_related("upload", "document")
+            .filter(
+                upload__state="published",
+                document_id=document,
+                document__tenant=tenant,
+                upload__withdrawn=None,
+            )
+            .order_by("-number")
+        )
         visible = []
-        for n in rows.values_list("number", flat=True)[:100]:
-            try:
-                rev = source(n)
-            except PermissionDenied:
+        for rev in rows[:100]:
+            if can_read(request, rev) is not True:
                 continue
             visible.append((rev, callable(policy) and policy(request, rev) is True))
         if not visible:
@@ -150,7 +158,7 @@ def history(request, document):
         return JsonResponse({}, status=400)
     except PermissionError:
         raise PermissionDenied from None
-    except (d.Conflict, d.Unverified):
+    except (d.Conflict, d.Unverified, Revision.DoesNotExist, Upload.DoesNotExist):
         return JsonResponse({}, status=409)
 
 

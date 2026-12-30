@@ -192,6 +192,11 @@ def _verify(row, out=None):
 def finalize(tenant, token, *, authorize):
     """Also recover a completed write after loss of its acknowledgment."""
     row = _lookup(tenant, token)
+    return _publish(tenant, row, _check_publication(row), authorize)
+
+
+def _check_publication(row):
+    token = row.pk
     if row.state not in ("writing", "stored", "published"):
         raise Conflict(row.state)
     version = row.version
@@ -211,11 +216,15 @@ def finalize(tenant, token, *, authorize):
             raise Unverified("Scanner did not approve")
     else:
         _verify(row)
-    return _publish(tenant, row, version, authorize)
+    return version
 
 
 def finalize_many(tenant, tokens, *, authorize):
     """Atomic publication, stable lock ordering, results in caller order."""
+    from uuid import UUID
+
+    _outside()
+    tokens = [UUID(str(token)) for token in tokens]
     rows = list(
         Upload.objects.filter(document__tenant=tenant, pk__in=tokens).order_by(
             "document_id", "pk"
@@ -223,11 +232,13 @@ def finalize_many(tenant, tokens, *, authorize):
     )
     if len(rows) != len(tokens):
         raise Conflict("Unknown or duplicate upload")
+    checked = [(row, _check_publication(row)) for row in rows]
     with transaction.atomic():
         results = {
-            str(row.pk): finalize(tenant, row.pk, authorize=authorize) for row in rows
+            row.pk: _publish(tenant, row, version, authorize)
+            for row, version in checked
         }
-        return [results[str(token)] for token in tokens]
+        return [results[token] for token in tokens]
 
 
 def _publish(tenant, row, version, authorize):
@@ -252,7 +263,7 @@ def _publish(tenant, row, version, authorize):
         if doc.head != current.expected:
             raise Conflict("Stale head")
         doc.head += 1
-        Document.objects.filter(pk=doc.pk).update(head=doc.head)
+        doc.save(update_fields=["head"])
         revision = Revision.objects.create(
             document=doc, number=doc.head, upload=current
         )

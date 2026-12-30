@@ -97,3 +97,39 @@ class Browser(TransactionTestCase):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         self.assertEqual(serializer.data, {"number": 1})
+
+    def test_bad_request(self):
+        with self.settings(STOREROOM_FILE_TARGET=None):
+            self.assertEqual(self.client.get("/files/").status_code, 403)
+        with self.settings(STOREROOM_FILE_TARGET=lambda *_: None):
+            self.assertEqual(
+                self.client.post("/files/", {"name": "a"}).status_code, 403
+            )
+        self.assertEqual(self.client.post("/files/").status_code, 400)
+        self.assertEqual(
+            self.client.post("/files/", {"name": "a", "size": 1 << 25}).status_code, 413
+        )
+        bad = dict(name="a", size=2, digest="a" * 64, finish=1)
+        self.assertEqual(self.client.post("/files/", bad).status_code, 409)
+        self.assertEqual(self.client.post("/history/1/").status_code, 400)
+        with self.settings(STOREROOM_CAN_DOWNLOAD=None):
+            self.assertEqual(self.client.get("/history/1/").status_code, 403)
+
+    @skipUnless(find_spec("rest_framework"), "DRF")
+    def test_rest_denied(self):
+        from rest_framework.exceptions import PermissionDenied, ValidationError
+
+        from storeroom.contrib.rest import Publication
+
+        for expected, error in [(0, PermissionDenied), (1, ValidationError)]:
+            serializer = Publication(
+                data=dict(
+                    file=SimpleUploadedFile("a", b"ok"),
+                    request_id="id",
+                    expected=expected,
+                ),
+                context=dict(tenant="shop", key="a", authorize=lambda *_: False),
+            )
+            serializer.is_valid(raise_exception=True)
+            with self.assertRaises(error):
+                serializer.save()

@@ -20,7 +20,7 @@ from django.db import transaction
 from PIL import Image
 
 
-def main():
+def main(emulated=False):
     with TemporaryDirectory() as root:
         settings.configure(
             SECRET_KEY="trial",
@@ -49,10 +49,34 @@ def main():
         )
         django.setup()
         call_command("migrate", run_syncdb=True, verbosity=0)
-        measure(Path(root))
+        if emulated:
+            import boto3
+            from boto3.s3.transfer import TransferConfig
+            from django.test import override_settings
+            from moto import mock_aws
+
+            with mock_aws():
+                client = boto3.client("s3", region_name="us-east-1")
+                client.create_bucket(Bucket="beta-domain")
+                stores = {
+                    alias: dict(
+                        BACKEND="storages.backends.s3.S3Storage",
+                        OPTIONS=dict(
+                            bucket_name="beta-domain",
+                            region_name="us-east-1",
+                            location=alias,
+                            transfer_config=TransferConfig(use_threads=False),
+                        ),
+                    )
+                    for alias in ("default", "backup")
+                }
+                with override_settings(STORAGES=stores):
+                    measure(Path(root), client)
+        else:
+            measure(Path(root))
 
 
-def measure(root):
+def measure(root, client=None):
     from attachments_framework.models import Attachment
     from filer.models import File
 
@@ -127,13 +151,16 @@ def measure(root):
         if actual != pair[0]:
             raise RuntimeError("Historical mismatch")
         growth = usage() - before
-        if model == Revision:
-            path = root / row.upload.name
+        name = row.upload.name if model == Revision else row.file.name
+        if client:
+            client.put_object(
+                Bucket="beta-domain", Key="default/" + name, Body=b"damage"
+            )
         else:
-            path = Path(row.file.path)
-        if not path.resolve().is_relative_to(root):
-            raise RuntimeError
-        path.write_bytes(b"damage")
+            path = root / name if model == Revision else Path(row.file.path)
+            if not path.resolve().is_relative_to(root):
+                raise RuntimeError
+            path.write_bytes(b"damage")
         detected = False
         recovered = False
         try:
@@ -169,6 +196,13 @@ def measure(root):
         )
 
     def usage():
+        if client:
+            return sum(
+                obj["Size"]
+                for obj in client.list_objects_v2(Bucket="beta-domain").get(
+                    "Contents", []
+                )
+            )
         return sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
 
     print(
@@ -198,6 +232,8 @@ def measure(root):
         ]
         if suffix == ".png":
             methods.append((Photo, plain))
+        if client:
+            methods = [(Plain, plain), (Checked, checked), (Revision, store)]
         for i in range(7):
             pair = []
             for n in range(2):

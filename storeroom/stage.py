@@ -47,3 +47,27 @@ class Directory:
 
     def discard(self, key):
         (self.root / UUID(key).hex).unlink(missing_ok=True)
+
+
+def orphans(alias):
+    """Report uncommitted directory entries. Quiesce writers before interpreting."""
+    from itertools import batched
+    from re import fullmatch
+
+    from .models import Part
+
+    directory = backend(alias)
+    if not isinstance(directory, Directory):
+        raise ValueError("Directory only")
+    names = (
+        path.name
+        for path in directory.root.iterdir()
+        if fullmatch("[0-9a-f]{32}", path.name)
+        and not path.is_symlink()
+        and path.is_file()
+    )
+    for batch in batched(names, 400):
+        known = Part.objects.filter(stage=alias, locator__in=batch).values_list(
+            "locator", flat=True
+        )
+        yield from sorted(set(batch).difference(known))

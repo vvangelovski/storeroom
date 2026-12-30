@@ -63,7 +63,12 @@ class Beta(TransactionTestCase):
         self.assertFalse(Revision.objects.exists())
         for _ in range(2):
             self.assertEqual(
-                [r.upload_id for r in d.finalize_many("shop", keys, authorize=allow)],
+                [
+                    r.upload_id
+                    for r in d.finalize_many(
+                        "shop", (key.hex for key in keys), authorize=allow
+                    )
+                ],
                 keys,
             )
 
@@ -121,3 +126,47 @@ class Beta(TransactionTestCase):
                 storage.client.get_blob_client.assert_called_with("x", version_id="4")
             else:
                 storage.bucket.get_blob.assert_called_with("x", generation=4)
+
+    def test_batch_quarantine(self):
+        row = reserve()
+        d.write("shop", row.pk, ContentFile(b"signed"))
+        with self.assertRaises(d.Conflict):
+            d.finalize_many("shop", [row.pk, row.pk], authorize=allow)
+        with (
+            self.settings(STOREROOM_SCANNER=lambda _: False),
+            self.assertRaises(d.Unverified),
+        ):
+            d.finalize_many("shop", [row.pk.hex], authorize=allow)
+        row.refresh_from_db()
+        self.assertEqual(row.state, "quarantined")
+
+    def test_interrupted_stage(self):
+        from unittest.mock import patch
+
+        from storeroom.stage import orphans
+
+        row = reserve()
+        key = "shop", row.pk
+        with (
+            TemporaryDirectory() as root,
+            self.settings(
+                STOREROOM_STAGE="local",
+                STOREROOM_STAGES={"local": ("storeroom.stage.Directory", root)},
+            ),
+        ):
+            with (
+                patch(
+                    "storeroom.multipart.Part.objects.create", side_effect=TimeoutError
+                ),
+                self.assertRaises(TimeoutError),
+            ):
+                multipart.put(*key, 0, b"signed", digest=row.digest, authorize=allow)
+            self.assertEqual(multipart.status(*key, authorize=allow)["received"], [])
+            (orphan,) = orphans("local")
+            multipart.put(*key, 0, b"signed", digest=row.digest, authorize=allow)
+            self.assertEqual(list(orphans("local")), [orphan])
+            for path in Path(root).iterdir():
+                if path.name != orphan:
+                    path.write_bytes(b"short")
+            with self.assertRaises(d.Unverified):
+                multipart.assemble(*key, authorize=allow)

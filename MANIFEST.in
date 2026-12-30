@@ -1,6 +1,6 @@
 include icon.svg servers.sh
 recursive-include docs *.md
 recursive-include examples *.py
-recursive-include ci *.py
+recursive-include ci *.py *.mjs
 recursive-include tests *.py
 recursive-include experiments *.py *.sh *.txt *.md *.jsonl
