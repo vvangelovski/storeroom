@@ -37,7 +37,7 @@ jobs:
       - name: Compare M95 and current code on the same PostgreSQL runner
         env:
           POSTGRES_PASSWORD: disposable
-          STOREROOM_PG: ${{ job.services.postgres.ports[5432] }}
+          STOREROOM_PG: ${{ job.services.postgres.ports['5432'] }}
           PROFILE_DISK: '1'
           DJANGO_SETTINGS_MODULE: tests.settings
         run: |
