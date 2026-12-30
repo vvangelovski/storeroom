@@ -27,7 +27,7 @@ attachments=["django-attachments-framework==0.1.0"]
 include=["storeroom*"]
 
 [tool.setuptools.package-data]
-storeroom=["templates/storeroom/*.html"]
+storeroom=["templates/storeroom/*.html","static/storeroom/*.js"]
 
 [tool.ruff]
 target-version = "py312"

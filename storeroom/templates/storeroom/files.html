@@ -1,0 +1,6 @@
+{% load static %}<!doctype html><html lang="en"><title>Upload files</title>
+<main><h1>Upload files</h1><p>To resume, choose the same files again. Limit {{ limit }} bytes each.</p>
+<form data-limit="{{ limit }}" data-chunk="{{ chunk }}" id="uploads">{% csrf_token %}
+<label>Choose files <input required type="file" multiple></label>
+<button>Upload or resume</button></form><ul id="results" aria-live="polite"></ul></main>
+<script src="{% static 'storeroom/files.js' %}" defer></script></html>

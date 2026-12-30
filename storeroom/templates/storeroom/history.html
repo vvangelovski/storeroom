@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><title>Revision history</title>
+<main><h1>Revision history</h1>
+<form method="get">
+<label>First revision <select name="left">{% for r, can in rows %}<option>{{ r.number }}</option>{% endfor %}</select></label>
+<label>Second revision <select name="right">{% for r, can in rows %}<option>{{ r.number }}</option>{% endfor %}</select></label>
+<button>Compare digests</button></form>
+{% if comparison %}<p role="status">{{ comparison }}</p>{% endif %}
+<ol>{% for r, can in rows %}<li>Revision {{ r.number }} · {{ r.upload.filename }} · {{ r.upload.size }} bytes · {{ r.published }}
+{% if can %}<form method="post">{% csrf_token %}<input type="hidden" name="expected" value="{{ r.document.head }}">
+<button name="number" value="{{ r.number }}">Restore revision {{ r.number }} as new revision</button></form>{% endif %}</li>{% endfor %}</ol>
+</main></html>
