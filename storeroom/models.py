@@ -111,3 +111,15 @@ class Event(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["delivered", "available"])]
+
+
+class Move(models.Model):
+    batch = models.CharField(max_length=128)
+    upload = models.ForeignKey(Upload, on_delete=models.PROTECT)
+    source = models.JSONField()
+    destination = models.CharField(max_length=128)
+    copied = models.ForeignKey(Replica, null=True, on_delete=models.PROTECT)
+    state = models.CharField(max_length=12, default="planned")
+
+    class Meta:
+        unique_together = (("batch", "upload"),)

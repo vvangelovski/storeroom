@@ -152,3 +152,73 @@ class S3:
             VersionId=version,
             Retention=dict(Mode="COMPLIANCE", RetainUntilDate=until),
         )
+
+
+class Compatible:
+    """Versioned S3 subset. No provider retention or presigned writes."""
+
+    def __init__(self, storage):
+        self.backend = S3(storage)
+
+    def latest(self, name):
+        return self.backend.latest(name)
+
+    def read(self, name, version, span=None):
+        return self.backend.read(name, version, span)
+
+
+class Azure:
+    def __init__(self, storage):
+        self.storage = storage
+
+    def blob(self, name, version=None):
+        return self.storage.client.get_blob_client(
+            self.storage._get_valid_path(name), version_id=version
+        )
+
+    def latest(self, name):
+        return self.blob(name).get_blob_properties().version_id
+
+    def read(self, name, version, span=None):
+        from contextlib import nullcontext
+
+        from azure.core.exceptions import ResourceNotFoundError
+
+        from .documents import MissingObject
+
+        try:
+            stream = self.blob(name, version).download_blob(max_concurrency=1)
+        except ResourceNotFoundError as e:
+            raise MissingObject(name) from e
+        return nullcontext(stream)
+
+
+class GCS:
+    def __init__(self, storage):
+        if storage.gzip:
+            raise Unsupported("Disable gzip")
+        self.storage = storage
+
+    def latest(self, name):
+        blob = self.storage.bucket.get_blob(self.storage._normalize_name(name))
+        return str(blob.generation) if blob and blob.generation else ""
+
+    def read(self, name, version, span=None):
+        from .documents import MissingObject
+
+        blob = self.storage.bucket.get_blob(
+            self.storage._normalize_name(name), generation=int(version)
+        )
+        if not blob or str(blob.generation) != version:
+            raise MissingObject(name)
+        return blob.open("rb", chunk_size=1024 * 1024, raw_download=True)
+
+
+def validate(alias):
+    """Fail closed on incomplete optional interfaces."""
+    offered = capabilities(alias)
+    if provider(alias) is not None and not {"latest", "read"} <= offered:
+        raise Unsupported("Incomplete version provider")
+    if ("protect" in offered) != ("retention" in offered):
+        raise Unsupported("Incomplete retention support")
+    return offered

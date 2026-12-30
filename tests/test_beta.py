@@ -66,3 +66,58 @@ class Beta(TransactionTestCase):
                 [r.upload_id for r in d.finalize_many("shop", keys, authorize=allow)],
                 keys,
             )
+
+    def test_move(self):
+        from storeroom import lifecycle, moves
+
+        row = reserve()
+        d.write("shop", row.pk, ContentFile(b"signed"))
+        publish(row)
+        lifecycle.hold("shop", row.pk, "audit", "a")
+        step = moves.prepare("shop", row.pk, "job", "backup")
+        self.assertEqual(moves.advance("shop", step.pk, inspect=True), "planned")
+        for _ in range(2):
+            self.assertEqual(moves.advance("shop", step.pk), "moved")
+        self.assertEqual(moves.advance("shop", step.pk, inspect=True), "moved")
+        self.assertEqual(moves.advance("shop", step.pk, rollback=True), "reverted")
+        with self.assertRaises(d.Conflict):
+            lifecycle.withdraw("shop", row.pk, "a", apply=True)
+        self.assertEqual(d.read_bytes("shop", "agreement", 1), b"signed")
+
+    def test_contract(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+
+        from storeroom import versions
+
+        for provider in [versions.Azure, versions.GCS]:
+            storage = Mock(gzip=False)
+            storage._normalize_name.side_effect = lambda n: n
+            storage._get_valid_path.side_effect = lambda n: n
+            blob = storage.bucket.get_blob.return_value = (
+                storage.client.get_blob_client.return_value
+            )
+            blob.generation = 4
+            blob.get_blob_properties.return_value.version_id = "4"
+            blob.open.return_value = blob.download_blob.return_value = BytesIO(b"ok")
+            try:
+                with self.settings(
+                    STOREROOM_PROVIDERS={
+                        "default": lambda _, p=provider, s=storage: p(s)
+                    }
+                ):
+                    self.assertEqual(versions.validate("default"), {"latest", "read"})
+                    with self.assertRaises(versions.Unsupported):
+                        versions.feature("default", "protect")
+                adapter = provider(storage)
+                self.assertEqual(adapter.latest("x"), "4")
+                with adapter.read("x", "4") as source:
+                    self.assertEqual(source.read(2), b"ok")
+            except ModuleNotFoundError as e:
+                if e.name != "azure":
+                    raise
+                continue
+            if provider is versions.Azure:
+                storage.client.get_blob_client.assert_called_with("x", version_id="4")
+            else:
+                storage.bucket.get_blob.assert_called_with("x", generation=4)

@@ -61,3 +61,22 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def remove_version(client, bucket, owner, run, key, version, *, apply=False):
+    """One reviewed manifest entry. Never enumerate or delete by prefix."""
+    import re
+
+    if (
+        not re.fullmatch("[0-9a-f]{32}", run)
+        or not re.fullmatch(f"storeroom-trial/{run}/(storeroom/)?[0-9a-f]{{32}}", key)
+        or not version
+        or version == "null"
+    ):
+        raise ValueError("Invalid trial identity")
+    params = dict(Bucket=bucket, ExpectedBucketOwner=owner, Key=key, VersionId=version)
+    if client.head_object(**params).get("VersionId") != version:
+        raise ValueError("Version mismatch")
+    if apply:
+        client.delete_object(**params)
+    return params

@@ -45,6 +45,20 @@ class Native(TransactionTestCase):
             )
         )
 
+    def test_compatible(self):
+        from storeroom import versions
+
+        with self.settings(STOREROOM_PROVIDERS={"default": versions.Compatible}):
+            self.assertEqual(versions.validate("default"), {"latest", "read"})
+            row = reserve()
+            with self.assertRaises(versions.Unsupported):
+                native.begin("shop", row.pk, authorize=allow)
+            from django.core.files.base import ContentFile
+
+            d.write("shop", row.pk, ContentFile(b"signed"))
+            publish(row)
+            self.assertEqual(d.read_bytes("shop", "agreement", 1), b"signed")
+
     def test_resume(self):
         data = b"a" * native.CHUNK
         row = reserve(data=data + b"tail")
@@ -156,3 +170,20 @@ class ServerMultipart(TransactionTestCase):
             publish(row)
             with d.open_revision("shop", "agreement", 1) as source:
                 self.assertEqual(source.read(), block + b"tail")
+
+    def test_trial_cleanup(self):
+        from unittest.mock import Mock
+
+        from experiments.m70.aws import remove_version
+
+        client = Mock()
+        client.head_object.return_value = {"VersionId": "one"}
+        run = "b" * 32
+        args = (client, "bucket", "123", run)
+        key = f"storeroom-trial/{run}/" + "c" * 32
+        with self.assertRaises(ValueError):
+            remove_version(*args, key + "x", "one", apply=True)
+        params = remove_version(*args, key, "one")
+        client.delete_object.assert_not_called()
+        remove_version(*args, key, "one", apply=True)
+        client.delete_object.assert_called_once_with(**params)
