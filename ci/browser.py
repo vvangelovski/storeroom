@@ -33,6 +33,7 @@ class Desk(StaticLiveServerTestCase):
         from tests.test_downloads import Session
 
         Session.actor, Session.tenant = 1, "shop"
+        doc = Document.objects.create(tenant="shop", key="agreement")
 
         def audit(page):
             page.add_script_tag(
@@ -77,7 +78,6 @@ class Desk(StaticLiveServerTestCase):
             button.click()
             expect(results.locator("li").last).to_contain_text("Revision 1")
             self.assertEqual(count, 8)
-            doc = Document.objects.get(key="agreement")
             page.goto(f"{self.live_server_url}/history/{doc.pk}/")
             audit(page)
             with page.expect_navigation():
@@ -87,5 +87,5 @@ class Desk(StaticLiveServerTestCase):
             page.get_by_label("Second revision").select_option(label="1")
             page.get_by_role("button", name="Compare digests").click()
             expect(page.get_by_role("status")).to_have_text("Same recorded content")
-            self.assertEqual(read_bytes("shop", "agreement", 2), b"proof")
             browser.close()
+        self.assertEqual(read_bytes("shop", "agreement", 2), b"proof")
