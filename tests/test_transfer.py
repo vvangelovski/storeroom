@@ -1,16 +1,20 @@
 import os
-from hashlib import sha256
 from datetime import timedelta
+from hashlib import sha256
 from unittest import skipUnless
 from unittest.mock import patch
 from urllib.request import Request, urlopen
-from django.test import TransactionTestCase, override_settings
+
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage as storage
+from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
-from storeroom import documents as d, direct, versions, lifecycle
+
+from storeroom import direct, lifecycle, versions
+from storeroom import documents as d
 from storeroom.models import Upload
-from .test_documents import reserve, publish
+
+from .test_documents import publish, reserve
 
 
 def allow(doc, row):
@@ -121,10 +125,12 @@ class Transfer(TransactionTestCase):
         STOREROOM_VERSIONED_ALIASES=["default"], STOREROOM_PINNED_RANGES=["default"]
     )
     def test_large_transfer(self):
-        from django.test import RequestFactory
-        from storeroom.downloads import _response
         import base64
         from time import perf_counter
+
+        from django.test import RequestFactory
+
+        from storeroom.downloads import _response
 
         data = b"0123456789abcdef" * 1048576
         row = reserve(data=data)

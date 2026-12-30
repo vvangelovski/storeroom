@@ -1,6 +1,6 @@
 """Trusted callers only. Never accept bucket names or object keys from the client."""
 
-from .documents import _outside, _lookup, _verify, Conflict, Unverified
+from .documents import Conflict, Unverified, _lookup, _outside, _verify
 from .models import Upload
 from .versions import feature, latest
 

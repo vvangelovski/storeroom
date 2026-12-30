@@ -1,10 +1,10 @@
 import os
-from tempfile import TemporaryDirectory
 from importlib.util import find_spec
+from tempfile import TemporaryDirectory
 
 SECRET_KEY = "disposable"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-INSTALLED_APPS = ["storeroom"]
+INSTALLED_APPS = ["storeroom", "examples.contracts"]
 if find_spec("attachments_framework"):
     INSTALLED_APPS += [
         "django.contrib.auth",

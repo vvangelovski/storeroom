@@ -1,14 +1,17 @@
+import time
 from types import SimpleNamespace
 from unittest.mock import patch
-import time
+
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.test import TransactionTestCase, RequestFactory, override_settings
+from django.test import RequestFactory, TransactionTestCase, override_settings
 from django.urls import include, path
-from .test_documents import reserve, publish
+
 from storeroom.documents import write
 from storeroom.downloads import download_url
+
+from .test_documents import publish, reserve
 
 urlpatterns = [path("files/", include("storeroom.urls"))]
 
@@ -113,8 +116,9 @@ class Downloads(TransactionTestCase):
         )
 
     def test_metadata_response(self):
-        from storeroom import documents
         from hashlib import sha256
+
+        from storeroom import documents
 
         row = documents.reserve(
             tenant="shop",

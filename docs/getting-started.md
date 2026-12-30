@@ -15,10 +15,12 @@ from django.core.files.base import ContentFile
 from django.core.management import call_command
 
 files = TemporaryDirectory()
-settings.configure(SECRET_KEY="trial", INSTALLED_APPS=["storeroom"],
-                   MEDIA_ROOT=files.name,
-                   DATABASES={"default": {"ENGINE":"django.db.backends.sqlite3",
-                                           "NAME":":memory:"}})
+settings.configure(
+    SECRET_KEY="trial",
+    INSTALLED_APPS=["storeroom"],
+    MEDIA_ROOT=files.name,
+    DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
+)
 django.setup()
 call_command("migrate", verbosity=0)
 ```
@@ -32,15 +34,27 @@ each action and again in the authorization callback.
 ```python
 from storeroom import documents, lifecycle
 
+
 def store(data, expected):
-    intent = documents.reserve(tenant="north", key="agreement",
-        request=f"sign-{expected}", expected=expected, size=len(data),
-        filename="agreement.pdf", content_type="application/pdf", author="staff:1",
-        digest=sha256(data).hexdigest())
+    intent = documents.reserve(
+        tenant="north",
+        key="agreement",
+        request=f"sign-{expected}",
+        expected=expected,
+        size=len(data),
+        filename="agreement.pdf",
+        content_type="application/pdf",
+        author="staff:1",
+        digest=sha256(data).hexdigest(),
+    )
     if intent.state == "reserved":
         documents.write("north", intent.pk, ContentFile(data))
-    return documents.finalize("north", intent.pk,
-        authorize=lambda doc, row: doc.tenant == "north" and doc.key == "agreement")
+    return documents.finalize(
+        "north",
+        intent.pk,
+        authorize=lambda doc, row: doc.tenant == "north" and doc.key == "agreement",
+    )
+
 
 signed = store(b"signed", 0)
 assert signed.upload.author == "staff:1"
@@ -61,8 +75,43 @@ except documents.Conflict:
 else:
     raise AssertionError("Hold was ignored")
 call_command("storeroom", "verify", tenant="north")
-files.cleanup()
 print("Verified two revisions and blocked withdrawal")
+```
+
+## Resume a separate document
+
+This example sends one final short part twice, then publishes exactly once.
+Replace the demonstration policy with a current membership and document check.
+
+```python
+from datetime import timedelta
+from storeroom import multipart, maintenance
+
+data = b"inspection"
+digest = sha256(data).hexdigest()
+row = documents.reserve(
+    tenant="north",
+    key="photo",
+    request="first",
+    expected=0,
+    size=len(data),
+    digest=digest,
+)
+scope = ("north", row.pk)
+
+
+def allowed(doc, upload):
+    return doc.tenant == "north" and doc.key == "photo"
+
+
+assert multipart.put(*scope, 0, data, digest=digest, authorize=allowed)
+assert not multipart.put(*scope, 0, data, digest=digest, authorize=allowed)
+assert multipart.status(*scope, authorize=allowed)["received"] == [(0, digest)]
+multipart.assemble(*scope, authorize=allowed)
+documents.finalize(*scope, authorize=allowed)
+assert maintenance.collect(*scope, age=timedelta(), apply=True) == 1
+assert maintenance.audit(*scope)["primary"] == "verified"
+files.cleanup()
 ```
 
 For an existing app add storeroom to INSTALLED_APPS, use private storage

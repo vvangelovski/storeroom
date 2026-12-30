@@ -1,14 +1,16 @@
 """CSRF-protected upload view for an authenticated site."""
 
 from hashlib import sha256
+
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
-from django.http import JsonResponse
 from django.db import transaction
+from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
-from ..downloads import _scope, _setting
+
 from ..documents import Conflict, Unverified
+from ..downloads import _scope, _setting
 from .fieldroom import submit
 
 

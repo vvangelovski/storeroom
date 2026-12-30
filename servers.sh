@@ -17,6 +17,7 @@ until "$engine" exec "$pg" pg_isready -h 127.0.0.1 -U postgres; do
   sleep 1
 done
 python -m django test tests --settings=tests.settings
+python -m experiments.m70.postgres
 case "$(uname -m)" in
   arm64|aarch64) digest=502109e401e377cb4bfb3fd3e2980aebaadbe21fd9db859deb967030107e6af7 ;;
   x86_64|amd64) digest=731e5da6197ab36a70be97a3fc094e9b56958c2f6ec2c1386189c5817f28b249 ;;

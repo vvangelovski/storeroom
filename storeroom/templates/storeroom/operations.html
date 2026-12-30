@@ -1,5 +1,8 @@
 {% extends "admin/base_site.html" %}
 {% block content %}
+<section aria-label="Tenant usage"><h2>Tenant usage</h2>
+<p>{{ metrics.charged }} logical bytes · {{ metrics.replicas }} replica records · {{ metrics.pending }} pending events · {{ metrics.due }} due · {{ metrics.retrying }} retrying</p>
+<ul>{% for label, group in metrics.states.items %}<li>{{ label }} · {{ group.count }} uploads · {{ group.bytes }} bytes</li>{% endfor %}</ul></section>
 <form method="get"><label>State <input name="state" value="{{ state }}"></label><button>Filter</button></form>
 <table><thead><tr><th>Token</th><th>Created</th><th>State</th><th>Bytes</th><th>Retain until</th></tr></thead>
 <tbody>{% for row in page %}<tr><td>{{ row.pk }}</td><td>{{ row.created }}</td><td>{% if row.withdrawn %}withdrawn{% else %}{{ row.state }}{% endif %}</td><td>{{ row.size }}</td><td>{{ row.retain_until|default:"—" }}</td></tr>{% empty %}<tr><td colspan="5">No uploads</td></tr>{% endfor %}</tbody></table>

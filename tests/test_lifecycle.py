@@ -1,13 +1,18 @@
 import os
 from datetime import timedelta
 from unittest import skipUnless
+
 from django.core.files.base import ContentFile
-from django.core.files.storage import default_storage as storage, storages
+from django.core.files.storage import default_storage as storage
+from django.core.files.storage import storages
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
-from storeroom import documents as d, lifecycle as life
-from storeroom.models import Upload, Revision
-from .test_documents import reserve, publish
+
+from storeroom import documents as d
+from storeroom import lifecycle as life
+from storeroom.models import Revision, Upload
+
+from .test_documents import publish, reserve
 
 
 class Lifecycle(TransactionTestCase):

@@ -1,15 +1,19 @@
-import os, sys, subprocess
+import os
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
 from hashlib import sha256
+from threading import Barrier
 from unittest import skipUnless
+
 from django.apps import apps
-from django.db import connection, transaction
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage as storage
+from django.db import connection, transaction
 from django.test import TransactionTestCase
+
 from storeroom import documents as d
-from storeroom.models import Upload, Revision
+from storeroom.models import Revision, Upload
 
 
 def reserve(request="one", expected=0, data=b"signed"):
@@ -147,9 +151,10 @@ write('shop',os.environ['TOKEN'],ContentFile(b'signed'))
         self.assertEqual(result.returncode, 73)
         row.refresh_from_db()
         self.assertEqual(row.state, "writing")
-        from django.core.management import call_command
-        from io import StringIO
         import json
+        from io import StringIO
+
+        from django.core.management import call_command
 
         args = dict(tenant="shop", token=str(row.pk))
         out = StringIO()

@@ -1,13 +1,16 @@
-from io import StringIO
 import json
+from io import StringIO
 from unittest.mock import patch
+
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage as storage
-from django.core.management import call_command, CommandError
+from django.core.management import CommandError, call_command
 from django.test import TransactionTestCase, override_settings
-from .test_documents import reserve, publish
-from storeroom.documents import write, cancel
-from storeroom.models import Upload, Revision
+
+from storeroom.documents import cancel, write
+from storeroom.models import Revision, Upload
+
+from .test_documents import publish, reserve
 
 
 def allow(doc, row):
@@ -44,9 +47,10 @@ class Recovery(TransactionTestCase):
             self.cmd("verify", token=self.token, apply=True)
         with self.assertRaises(CommandError):
             self.cmd(token=self.token, apply=True)
-        with self.settings(
-            STOREROOM_AUTHORIZE_RECOVERY=lambda *args: False
-        ), self.assertRaises(CommandError):
+        with (
+            self.settings(STOREROOM_AUTHORIZE_RECOVERY=lambda *args: False),
+            self.assertRaises(CommandError),
+        ):
             self.cmd(token=self.token, apply=True)
         self.assertFalse(Revision.objects.exists())
 
@@ -75,9 +79,10 @@ class Recovery(TransactionTestCase):
         self.assertTrue(storage.exists(self.row.name))
 
     def test_failures(self):
-        with patch(
-            "storeroom.recovery._verify", side_effect=OSError("sensitive")
-        ), self.assertRaises(CommandError):
+        with (
+            patch("storeroom.recovery._verify", side_effect=OSError("sensitive")),
+            self.assertRaises(CommandError),
+        ):
             self.cmd("verify")
         self.assertNotIn("sensitive", self.out.getvalue())
         self.assertEqual(json.loads(self.out.getvalue())["content"], "unavailable")

@@ -2,8 +2,10 @@
 
 import json
 from hashlib import sha256
+
 from django.db import transaction
-from ..documents import finalize, open_revision, Unverified
+
+from ..documents import Unverified, finalize, open_revision
 from ..models import Revision
 
 

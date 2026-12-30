@@ -1,6 +1,6 @@
 # Transfer and retention guide
 
-Stop old processes and migrate through 0003_metadata_and_retention.
+Stop old processes and migrate through [the latest migration](alpha.md).
 Existing uploads keep blank filename and author, generic content type
 and no confirmed lock. The new fields belong to revision.upload.
 Pass filename, content_type and author to documents.reserve. These values

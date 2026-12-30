@@ -2,6 +2,7 @@
 
 from contextlib import closing
 from typing import Protocol
+
 from django.conf import settings
 from django.core.files.storage import storages
 from django.utils.module_loading import import_string
