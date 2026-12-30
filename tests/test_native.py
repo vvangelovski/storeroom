@@ -154,23 +154,6 @@ class Native(TransactionTestCase):
         with self.assertRaises(d.Unverified):
             publish(row)
 
-
-@skipUnless(os.getenv("STOREROOM_S3"), "RustFS")
-class ServerMultipart(TransactionTestCase):
-    def test_provider_session(self):
-        with self.settings(STOREROOM_VERSIONED_ALIASES=["default"]):
-            block = b"x" * native.CHUNK
-            row = reserve(data=block + b"tail")
-            key = ("shop", row.pk)
-            native.begin(*key, authorize=allow)
-            native.put(*key, 2, b"tail", authorize=allow)
-            self.assertEqual(native.status(*key, authorize=allow)[0][:2], (2, 4))
-            native.put(*key, 1, block, authorize=allow)
-            native.complete(*key, authorize=allow)
-            publish(row)
-            with d.open_revision("shop", "agreement", 1) as source:
-                self.assertEqual(source.read(), block + b"tail")
-
     def test_trial_cleanup(self):
         from unittest.mock import Mock
 
@@ -187,3 +170,20 @@ class ServerMultipart(TransactionTestCase):
         client.delete_object.assert_not_called()
         remove_version(*args, key, "one", apply=True)
         client.delete_object.assert_called_once_with(**params)
+
+
+@skipUnless(os.getenv("STOREROOM_S3"), "RustFS")
+class ServerMultipart(TransactionTestCase):
+    def test_provider_session(self):
+        with self.settings(STOREROOM_VERSIONED_ALIASES=["default"]):
+            block = b"x" * native.CHUNK
+            row = reserve(data=block + b"tail")
+            key = ("shop", row.pk)
+            native.begin(*key, authorize=allow)
+            native.put(*key, 2, b"tail", authorize=allow)
+            self.assertEqual(native.status(*key, authorize=allow)[0][:2], (2, 4))
+            native.put(*key, 1, block, authorize=allow)
+            native.complete(*key, authorize=allow)
+            publish(row)
+            with d.open_revision("shop", "agreement", 1) as source:
+                self.assertEqual(source.read(), block + b"tail")
