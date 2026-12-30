@@ -1,0 +1,21 @@
+{"op": "write", "i": 0, "ms": 26.89121093135327, "peak": 200894, "sql": {"SELECT": 5, "SAVEPOINT": 1, "INSERT": 3, "RELEASE": 1, "UPDATE": 4}, "wal": 2960, "save": 1, "open": 1, "exists": 2}
+{"op": "read", "i": 0, "ms": 7.646454963833094, "peak": 8419350, "sql": {"SELECT": 1}, "wal": 0, "save": 0, "open": 1, "exists": 1}
+{"op": "sql", "i": 0, "ms": 193.91637097578496, "peak": 25208432, "sql": {"SELECT": 11, "SAVEPOINT": 3, "INSERT": 5, "RELEASE": 3, "UPDATE": 5}, "wal": 106640, "save": 1, "open": 1, "exists": 2}
+{"op": "write", "i": 1, "ms": 16.45288895815611, "peak": null, "sql": {"SELECT": 5, "SAVEPOINT": 1, "INSERT": 3, "RELEASE": 1, "UPDATE": 4}, "wal": 1856, "save": 1, "open": 1, "exists": 2}
+{"op": "read", "i": 1, "ms": 5.276509094983339, "peak": null, "sql": {"SELECT": 1}, "wal": 0, "save": 0, "open": 1, "exists": 1}
+{"op": "sql", "i": 1, "ms": 170.29790207743645, "peak": null, "sql": {"SELECT": 11, "SAVEPOINT": 3, "INSERT": 5, "RELEASE": 3, "UPDATE": 5}, "wal": 106088, "save": 1, "open": 1, "exists": 2}
+{"op": "write", "i": 2, "ms": 16.61000691819936, "peak": null, "sql": {"SELECT": 5, "SAVEPOINT": 1, "INSERT": 3, "RELEASE": 1, "UPDATE": 4}, "wal": 1832, "save": 1, "open": 1, "exists": 2}
+{"op": "read", "i": 2, "ms": 5.121415946632624, "peak": null, "sql": {"SELECT": 1}, "wal": 0, "save": 0, "open": 1, "exists": 1}
+{"op": "sql", "i": 2, "ms": 158.40264491271228, "peak": null, "sql": {"SELECT": 11, "SAVEPOINT": 3, "INSERT": 5, "RELEASE": 3, "UPDATE": 5}, "wal": 106088, "save": 1, "open": 1, "exists": 2}
+{"op": "write", "i": 3, "ms": 16.593146021477878, "peak": null, "sql": {"SELECT": 5, "SAVEPOINT": 1, "INSERT": 3, "RELEASE": 1, "UPDATE": 4}, "wal": 1944, "save": 1, "open": 1, "exists": 2}
+{"op": "read", "i": 3, "ms": 5.13241405133158, "peak": null, "sql": {"SELECT": 1}, "wal": 0, "save": 0, "open": 1, "exists": 1}
+{"op": "sql", "i": 3, "ms": 166.90395504701883, "peak": null, "sql": {"SELECT": 11, "SAVEPOINT": 3, "INSERT": 5, "RELEASE": 3, "UPDATE": 5}, "wal": 106088, "save": 1, "open": 1, "exists": 2}
+{"op": "write", "i": 4, "ms": 17.25080399774015, "peak": null, "sql": {"SELECT": 5, "SAVEPOINT": 1, "INSERT": 3, "RELEASE": 1, "UPDATE": 4}, "wal": 1832, "save": 1, "open": 1, "exists": 2}
+{"op": "read", "i": 4, "ms": 5.2647460252046585, "peak": null, "sql": {"SELECT": 1}, "wal": 0, "save": 0, "open": 1, "exists": 1}
+{"op": "sql", "i": 4, "ms": 163.26246596872807, "peak": null, "sql": {"SELECT": 11, "SAVEPOINT": 3, "INSERT": 5, "RELEASE": 3, "UPDATE": 5}, "wal": 106088, "save": 1, "open": 1, "exists": 2}
+{"op": "write", "i": 5, "ms": 16.387813026085496, "peak": null, "sql": {"SELECT": 5, "SAVEPOINT": 1, "INSERT": 3, "RELEASE": 1, "UPDATE": 4}, "wal": 1936, "save": 1, "open": 1, "exists": 2}
+{"op": "read", "i": 5, "ms": 5.156334023922682, "peak": null, "sql": {"SELECT": 1}, "wal": 0, "save": 0, "open": 1, "exists": 1}
+{"op": "sql", "i": 5, "ms": 172.36914101522416, "peak": null, "sql": {"SELECT": 11, "SAVEPOINT": 3, "INSERT": 5, "RELEASE": 3, "UPDATE": 5}, "wal": 106088, "save": 1, "open": 1, "exists": 2}
+{"op": "write", "i": 6, "ms": 16.738289035856724, "peak": null, "sql": {"SELECT": 5, "SAVEPOINT": 1, "INSERT": 3, "RELEASE": 1, "UPDATE": 4}, "wal": 1856, "save": 1, "open": 1, "exists": 2}
+{"op": "read", "i": 6, "ms": 5.094295018352568, "peak": null, "sql": {"SELECT": 1}, "wal": 0, "save": 0, "open": 1, "exists": 1}
+{"op": "sql", "i": 6, "ms": 161.00289695896208, "peak": null, "sql": {"SELECT": 11, "SAVEPOINT": 3, "INSERT": 5, "RELEASE": 3, "UPDATE": 5}, "wal": 106088, "save": 1, "open": 1, "exists": 2}
