@@ -158,7 +158,7 @@ def measure(root, client=None):
             )
         else:
             path = root / name if model == Revision else Path(row.file.path)
-            if not path.resolve().is_relative_to(root):
+            if not path.resolve().is_relative_to(root.resolve()):
                 raise RuntimeError
             path.write_bytes(b"damage")
         detected = False
