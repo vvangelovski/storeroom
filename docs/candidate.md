@@ -11,3 +11,5 @@ The base is main 161c8fbce2be0f1edc3dba105e7f8642ea8c6e37. No publication is aut
 ## Before public release
 
 Require clean wheel and source installs, a clean migration plan, installed tutorial, packaged static assets and templates, downstream application review and a production-like restore rehearsal. Require a real browser keyboard and screen-reader review. Repeat the performance suite on controlled hardware and resolve or explicitly accept the two missed goals. Resolve the five RustFS skips, qualify the actual AWS, R2, MinIO, Azure and GCS configurations in authorized sandboxes and review cleanup manifests. Run the separate opt-in endurance gate only when permitted. No live service, endurance, signature verification or cloud disaster recovery result is claimed here.
+
+See [CI and manual provider qualification](ci.md) for the release checks.

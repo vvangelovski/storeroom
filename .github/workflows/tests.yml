@@ -1,5 +1,9 @@
 name: Tests
-on: [push, pull_request, workflow_dispatch]
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -59,7 +63,30 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install '.[s3,attachments]' 'psycopg[binary]>=3.2' 'Django~=5.2.0'
+      - run: python -m pip install '.[s3,attachments,rest,azure,gcs]' hypothesis 'psycopg[binary]>=3.2' 'Django~=5.2.0'
       - run: sh servers.sh
         env:
           STOREROOM_ENGINE: docker
+  minio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install '.[s3]'
+      - name: Test resume, verified cutover and rollback on disposable MinIO
+        env:
+          PROVIDER: minio
+          TRIAL_BUCKET: storeroom-test
+          WRITE: 'true'
+        run: |
+          export TRIAL_ACCESS_KEY=trialadmin TRIAL_SECRET_KEY=$(openssl rand -hex 24)
+          export MINIO_ROOT_USER="$TRIAL_ACCESS_KEY" MINIO_ROOT_PASSWORD="$TRIAL_SECRET_KEY"
+          docker run --rm -d --name minio -p 127.0.0.1:9000:9000 -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD minio/minio:RELEASE.2025-09-07T16-13-09Z server /data
+          trap 'docker stop minio' EXIT
+          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:9000/minio/health/ready
+          python -m ci.provider

@@ -1,0 +1,43 @@
+name: Live provider qualification
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        type: choice
+        description: Dedicated Storeroom sandbox
+        required: true
+        options: [aws, r2, azure, gcs]
+      write:
+        type: boolean
+        description: Write synthetic data and leave the inventory for cleanup
+        default: false
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    environment: storeroom-${{ inputs.provider }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install '.[s3,azure,gcs]'
+      - run: python -m ci.provider
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          WRITE: ${{ inputs.write }}
+          TRIAL_BUCKET: ${{ vars.TRIAL_BUCKET }}
+          TRIAL_REGION: ${{ vars.TRIAL_REGION }}
+          TRIAL_OWNER: ${{ vars.TRIAL_OWNER }}
+          TRIAL_ACCESS_KEY: ${{ secrets.TRIAL_ACCESS_KEY }}
+          TRIAL_SECRET_KEY: ${{ secrets.TRIAL_SECRET_KEY }}
+          TRIAL_TOKEN: ${{ secrets.TRIAL_TOKEN }}
+          R2_ACCOUNT: ${{ vars.R2_ACCOUNT }}
+          AZURE_ACCOUNT: ${{ vars.AZURE_ACCOUNT }}
+          AZURE_SAS: ${{ secrets.AZURE_SAS }}
+          GCS_JSON: ${{ secrets.GCS_JSON }}

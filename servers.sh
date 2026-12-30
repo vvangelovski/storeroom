@@ -46,4 +46,13 @@ for attempt in range(40):
 client.create_bucket(Bucket=storage.bucket_name,ObjectLockEnabledForBucket=True)
 client.put_bucket_versioning(Bucket=storage.bucket_name,VersioningConfiguration={"Status":"Enabled"})
 PY
-python -m django test tests --settings=tests.settings
+report=$(mktemp)
+if ! python -m django test tests --settings=tests.settings -v 2 >"$report" 2>&1; then
+  cat "$report"
+  exit 1
+fi
+cat "$report"
+for test_name in test_pin test_provider_session test_direct test_large_transfer test_retention; do
+  grep -E "^$test_name .*tests.test_(transfer|native|lifecycle).*ok$" "$report" >/dev/null || exit 1
+done
+if grep -E "skipped .(RustFS|server|PostgreSQL)" "$report"; then exit 1; fi
