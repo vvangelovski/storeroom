@@ -18,6 +18,8 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install ruff==0.17.6
       - run: ruff check && ruff format --check
+      - name: Replay receipt validity research
+        run: python -S -m unittest discover -s protocol_v2 -t .
       - uses: actions/setup-node@v6
         with:
           node-version: 24
