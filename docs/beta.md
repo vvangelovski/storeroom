@@ -4,9 +4,11 @@ Start with the [executable tutorial](getting-started.md). The [alpha public inte
 
 ## Upgrade and rollback
 
+For 0010 to 0011 follow the [SQLite rollout and rollback runbook](upgrade-0011.md).
+
 1. Stop publishers and workers. Snapshot the database, private media including pinned versions, configuration and any external staging root together. Rehearse restore on isolated storage. Follow [alpha upgrade instructions](alpha.md) first for earlier versions.
-2. Install the candidate, run `python manage.py migrate storeroom` and check the migration plan. 0006 adds stage and locator to Part. Blank fields keep existing SQL data readable. 0007 adds Move checkpoints. Keep the same aliases and provider factories across all processes. Run a small audited publish, replay and read for each tenant policy before enabling optional features.
-3. For downgrade stop writers, finish or cancel all external staging sessions and collect their parts, finish or roll back moves, export the checkpoint history and verify the resulting primaries. Check that the old build supports every remaining provider. Reverse dependent migrations first. Test `python manage.py migrate storeroom 0005` on a restored copy before switching back. Reversal drops checkpoints and external part pointers. Never reverse while those pointers are needed.
+2. Install the candidate, run `python manage.py migrate storeroom` and check the migration plan. 0006 adds stage and locator to Part. Blank fields keep existing SQL data readable. 0007 adds Move checkpoints. 0008 adds tenant recovery clearance, 0009 adds a blank pending locator and 0010 adds a nullable restore source UUID. Migration 0011 adds PendingCopy for unresolved renamed replicas. It cannot reconstruct earlier orphan names. Before restoring queues, migrate [receiver deduplication](production.md#outbox-and-recovery-workers). Stop old workers before upgrading and keep the system isolated until the upgrade and any [restore checks](recovery.md#reopen-a-restored-database-safely) finish. Keep the same aliases and provider factories across all processes. Run a small audited publish, replay and read for each tenant policy before enabling optional features.
+3. Before any downgrade preserve independent hold evidence, resolve pending locators and archive restore request identities. Reversing 0011 requires an empty PendingCopy table. Keep 0011 and investigate any unresolved receipts. Reversing 0010 through 0008 discards these identities, pending receipts and clearance. Older code bypasses the gate and primary verification during collection. Do not downgrade while these protections are needed. For downgrade stop writers, finish or cancel all external staging sessions and collect their parts, finish or roll back moves, export the checkpoint history and verify the resulting primaries. Check that the old build supports every remaining provider. Reverse dependent migrations first. Test `python manage.py migrate storeroom 0005` on a restored copy before switching back. Reversal drops checkpoints and external part pointers. Never reverse while those pointers are needed.
 4. For disaster recovery restore the cold snapshots into new locations, fence the former writer and check aliases, encryption access, versions and permissions. Run tenant audits before allowing reads, then workers and writes. Compare quotas, holds and outbox state against the snapshot boundary. Redelivery requires idempotent consumers. The local `python -m experiments.beta.drill` exercises cold SQLite and media recovery. PostgreSQL point-in-time recovery and cloud failover still require environment-specific drills.
 
 ## Choose a transfer
@@ -85,3 +87,14 @@ The AWS harness `python -m experiments.m70.aws --owner OWNER --region REGION --b
 Use `python -m examples.maintenance` and `python -m examples.procurement` from the checkout for synthetic workflows. Procurement treats the input as already signed. It provides no signature verification. Run Hypothesis with the optional test dependency installed. See [measurements and limitations](../experiments/beta/README.md).
 
 The endurance harness is **prepared only**. Never schedule automatically. After Fuzzweave has finished and an operator has authorized a separate run, review experiments/beta/endurance.py. Both --after-fuzzweave and --allow-24h are required. It uses disposable local SQLite, one 4 KiB revision per minute, a 512 MiB address space cap, 1,800 CPU seconds and a 128 MiB storage guard. Capture stdout and monitor externally. Stop on drift or resource pressure. It cannot certify cloud leaks or high-load stability.
+
+## Retrying a historical restore
+
+Use the same source revision, request ID, author and expected head after an
+ambiguous response. A new restore uses the source's current storage. Replay
+uses the original destination even after promotion. Source bytes and current
+permissions are still required. A different source with identical bytes or
+reuse as a normal publication conflicts. Pre-0010 rows lack source identity.
+Ordinary publication replay remains supported. For a legacy restore request,
+inspect the existing revision and business record before deciding on a new
+request. The library cannot safely infer which source was intended.

@@ -8,8 +8,8 @@ from django.core.files.storage import storages
 from django.db import transaction
 from django.utils import timezone
 
-from .documents import Conflict, _outside, _verify, open_revision
-from .models import Hold, Replica, Upload
+from .documents import Conflict, LocatorError, _outside, _verify, open_revision
+from .models import Hold, PendingCopy, Replica, Upload
 from .versions import latest
 
 
@@ -49,6 +49,9 @@ def hold(tenant, token, reference, actor):
 
 @transaction.atomic
 def release(tenant, token, reference, actor):
+    from .protection import require_clearance
+
+    require_clearance(tenant)
     _validate(reference, actor)
     row = _row(tenant, token)
     return Hold.objects.filter(upload=row, reference=reference, released=None).update(
@@ -58,6 +61,9 @@ def release(tenant, token, reference, actor):
 
 @transaction.atomic
 def withdraw(tenant, token, actor, *, apply=False):
+    from .protection import require_clearance
+
+    require_clearance(tenant)
     _validate(actor)
     row = _row(tenant, token)
     now = timezone.now()
@@ -79,16 +85,31 @@ def replicate(tenant, token, alias):
         pk=token, document__tenant=tenant, state="published", withdrawn=None
     )
     target = storages[alias]
+    requested = f"storeroom/{uuid4().hex}"
+    receipt = None
     with open_revision(tenant, row.document.key, row.revision.number) as snapshot:
-        name = target.save(f"storeroom/{uuid4().hex}", File(snapshot))
+        name = target.save(requested, File(snapshot))
+        if name != requested:
+            # Commit separately before verification. A failed copy is never a
+            # promotion candidate and its returned name may evade inventory.
+            try:
+                receipt = PendingCopy.objects.create(
+                    upload=row, storage=alias, name=name
+                )
+            except Exception:
+                raise LocatorError(row, name, storage=alias) from None
     candidate = copy(row)
     candidate.name = name
     candidate.storage = alias
     candidate.version = latest(alias, name)
     _verify(candidate)
-    return Replica.objects.create(
-        upload=row, storage=alias, name=name, version=candidate.version
-    )
+    with transaction.atomic():
+        replica = Replica.objects.create(
+            upload=row, storage=alias, name=name, version=candidate.version
+        )
+        if receipt is not None:
+            receipt.delete()
+        return replica
 
 
 def _location(obj):
@@ -97,6 +118,9 @@ def _location(obj):
 
 @transaction.atomic
 def promote(tenant, token, replica_id, *, apply=False):
+    from .protection import require_clearance
+
+    require_clearance(tenant)
     row = _row(tenant, token)
     replica = Replica.objects.get(upload=row, pk=replica_id)
     candidate = copy(row)

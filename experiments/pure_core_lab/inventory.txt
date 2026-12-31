@@ -1,0 +1,613 @@
+
+ storeroom/__init__.py
+
+ storeroom/api.py
+3 top from hashlib import sha256
+4 top from tempfile import TemporaryFile
+6 top from asgiref.sync import sync_to_async
+7 top from django.core.files import File
+9 top from . import documents as d
+publish(tenant, key, source, *, request, expected, authorize, storage='default', filename='', author='', content_type='application/octet-stream')
+import_file(field_file, *, tenant, key, request, expected, authorize, apply=False, **kwargs)
+binding apublish sync_to_async
+async chunks(tenant, key, number, *, size=65536)
+restore(revision, *, expected, request, authorize, author='')
+
+ storeroom/apps.py
+1 top from django.apps import AppConfig
+class StoreroomConfig AppConfig
+
+ storeroom/contrib/__init__.py
+
+ storeroom/contrib/backroom.py
+3 top from django.core.exceptions import PermissionDenied
+4 top from django.core.paginator import Paginator
+5 top from django.shortcuts import render
+6 top from django.urls import path
+8 top from ..models import Upload
+9 top from ..workers import metrics
+class StoreroomMixin
+StoreroomMixin.storeroom_tenant(self, request)
+StoreroomMixin.get_urls(self)
+StoreroomMixin.storeroom_uploads(self, request)
+
+ storeroom/contrib/fieldroom.py
+3 top from .. import documents
+submit(*, tenant, key, request_id, expected, digest, size, content, authorize, storage='default', filename='', content_type='application/octet-stream', author='')
+
+ storeroom/contrib/frontroom.py
+3 top from hashlib import sha256
+5 top from django.conf import settings
+6 top from django.core.exceptions import PermissionDenied
+7 top from django.db import transaction
+8 top from django.http import JsonResponse
+9 top from django.views.decorators.csrf import csrf_protect
+10 top from django.views.decorators.http import require_POST
+12 top from ..documents import Conflict, Unverified
+13 top from ..downloads import _scope, _setting
+14 top from .fieldroom import submit
+upload(request)
+
+ storeroom/contrib/rest.py
+3 top from rest_framework import serializers
+4 top from rest_framework.exceptions import PermissionDenied
+6 top from .. import api
+7 top from .. import documents as d
+class Publication serializers.Serializer
+binding file serializers.FileField
+binding request_id serializers.CharField
+binding expected serializers.IntegerField
+binding number serializers.IntegerField
+Publication.create(self, validated_data)
+
+ storeroom/contrib/rooms.py
+3 top import json
+4 top from hashlib import sha256
+6 top from django.db import transaction
+8 top from ..documents import Unverified, finalize, open_revision
+9 top from ..models import Revision
+15 nested from ledgerroom import Event
+16 nested from ledgerroom.django.store import DjangoStore
+17 nested from mailroom.planner import enqueue
+publish(tenant, token, *, authorize, routes)
+open_reference(tenant, ref, *, authorize)
+
+ storeroom/direct.py
+3 top from .documents import Conflict, Unverified, _lookup, _outside, _require_transfer_location, _verify
+11 top from .models import Upload
+12 top from .versions import feature, latest
+put_url(tenant, token, *, authorize, seconds=300)
+adopt(tenant, token, *, authorize, version=None)
+
+ storeroom/documents.py
+3 top import re
+4 top from hashlib import sha256
+5 top from io import BytesIO
+6 top from tempfile import TemporaryFile
+8 top from django.conf import settings
+9 top from django.core.files import File
+10 top from django.core.files.storage import storages
+11 top from django.db import transaction
+12 top from django.utils import timezone
+13 top from django.utils.module_loading import import_string
+15 top from .models import Document, Event, Quota, Revision, Upload
+16 top from .versions import latest
+17 top from .versions import source as object_source
+278 nested from uuid import UUID
+299 nested from .protection import require_clearance
+139 nested from .policies import usage
+class Conflict Exception
+class LocatorError Exception
+class Unverified Exception
+class VersionMismatch Unverified
+class MissingObject Unverified
+reserve(*, tenant, key, request, expected, digest, size, storage='default', filename='', content_type='application/octet-stream', author='', authorize=None, _restore_source=None)
+write(tenant, token, content)
+cancel(tenant, token)
+finalize(tenant, token, *, authorize)
+finalize_many(tenant, tokens, *, authorize)
+open_revision(tenant, key, number)
+read_bytes(tenant, key, number, *, limit=8 * 1024 * 1024)
+import_attachment(tenant, token, attachment)
+
+ storeroom/downloads.py
+3 top import json
+4 top import re
+5 top from uuid import UUID
+7 top from django.conf import settings
+8 top from django.core import signing
+9 top from django.core.exceptions import PermissionDenied
+10 top from django.http import FileResponse, Http404, HttpResponse, StreamingHttpResponse
+11 top from django.urls import reverse
+12 top from django.utils.cache import patch_cache_control
+13 top from django.utils.http import content_disposition_header
+14 top from django.utils.module_loading import import_string
+15 top from django.views.decorators.http import require_safe
+17 top from .documents import Unverified, open_revision
+18 top from .models import Revision
+93 nested from .versions import feature
+129 nested from contextlib import closing
+download_url(request, key, number, *, viewname='storeroom:download')
+class RangeBody
+RangeBody.close(self)
+download(request, token)
+
+ storeroom/evidence.py
+3 top import json
+4 top from datetime import datetime
+5 top from typing import TypedDict
+class HoldRecord TypedDict
+class RevisionRecord TypedDict
+class Snapshot TypedDict
+encode(data: Snapshot) -> bytes
+plan(current: Snapshot, evidence: bytes) -> list[tuple[str, str, str, datetime]]
+
+ storeroom/fields.py
+3 top from django import forms
+4 top from django.core.exceptions import ValidationError
+5 top from django.db import models
+7 top from .models import Document
+class DocumentSelect forms.Select
+DocumentSelect.create_option(self, name, value, label, *args, **kwargs)
+class DocumentField models.ForeignKey
+DocumentField.publish(self, instance, source, **kwargs)
+DocumentField.deconstruct(self)
+DocumentField.pre_save(self, model_instance, add)
+DocumentField.formfield(self, **kwargs)
+class DocumentCollectionField models.ManyToManyField
+DocumentCollectionField.contribute_to_class(self, cls, name, **kwargs)
+DocumentCollectionField.formfield(self, **kwargs)
+scope_form(form, tenant, *, allowed)
+class DocumentAdminMixin
+DocumentAdminMixin.storeroom_documents(self, request)
+DocumentAdminMixin.formfield_for_foreignkey(self, db_field, request, **kwargs)
+DocumentAdminMixin.formfield_for_manytomany(self, db_field, request, **kwargs)
+
+ storeroom/lifecycle.py
+3 top from copy import copy
+4 top from uuid import uuid4
+6 top from django.core.files import File
+7 top from django.core.files.storage import storages
+8 top from django.db import transaction
+9 top from django.utils import timezone
+11 top from .documents import Conflict, LocatorError, _outside, _verify, open_revision
+12 top from .models import Hold, PendingCopy, Replica, Upload
+13 top from .versions import latest
+52 nested from .protection import require_clearance
+64 nested from .protection import require_clearance
+121 nested from .protection import require_clearance
+142 nested from .versions import feature
+retain(tenant, token, until)
+hold(tenant, token, reference, actor)
+release(tenant, token, reference, actor)
+withdraw(tenant, token, actor, *, apply=False)
+replicate(tenant, token, alias)
+promote(tenant, token, replica_id, *, apply=False)
+enforce(tenant, token, until, *, apply=False)
+
+ storeroom/maintenance.py
+3 top import re
+4 top from copy import copy
+5 top from datetime import timedelta
+7 top from django.core.files.storage import storages
+8 top from django.db import transaction
+9 top from django.db.models import Max
+10 top from django.utils import timezone
+12 top from . import documents as d
+13 top from .lifecycle import _location, _row, promote
+14 top from .models import PendingCopy, Replica, Upload
+19 nested from .protection import require_clearance
+48 nested from .stage import backend
+collect(tenant, token, *, age=timedelta(days=1), apply=False)
+pending_copies(tenant, token)
+untracked(alias)
+audit(tenant, token)
+repair(tenant, token, replica_id, *, apply=False)
+expire(tenant, token, *, idle=timedelta(days=7), apply=False)
+recover_locator(tenant, token, *, apply=False)
+
+ storeroom/management/__init__.py
+
+ storeroom/management/commands/__init__.py
+
+ storeroom/management/commands/storeroom.py
+1 top import json
+2 top from datetime import timedelta
+3 top from uuid import UUID
+5 top from django.conf import settings
+6 top from django.core.management.base import BaseCommand, CommandError
+7 top from django.utils import timezone
+8 top from django.utils.module_loading import import_string
+10 top from storeroom.documents import Conflict, Unverified, finalize
+11 top from storeroom.models import Upload
+12 top from storeroom.recovery import inspect_upload
+class Command BaseCommand
+Command.add_arguments(self, parser)
+Command.handle(self, action, tenant, token, older_than, apply, **options)
+
+ storeroom/management/commands/storeroom_import.py
+3 top import json
+4 top from hashlib import sha256
+6 top from django.apps import apps
+7 top from django.core.management.base import BaseCommand, CommandError
+8 top from django.db.models import FileField
+10 top from storeroom import api
+11 top from storeroom import documents as d
+class Command BaseCommand
+Command.add_arguments(self, p)
+Command.handle(self, model, field, tenant, apply, **options)
+sha256_stream(stream)
+
+ storeroom/management/commands/storeroom_maintenance.py
+1 top import json
+2 top from datetime import timedelta
+3 top from uuid import UUID
+5 top from django.core.management.base import BaseCommand, CommandError
+7 top from storeroom import maintenance as ops
+8 top from storeroom.documents import Conflict, Unverified
+9 top from storeroom.models import Replica, Upload
+class Command BaseCommand
+Command.add_arguments(self, parser)
+Command.handle(self, action, tenant, token, replica, apply, hours, **options)
+
+ storeroom/management/commands/storeroom_move.py
+3 top import json
+5 top from django.core.files.storage import storages
+6 top from django.core.management.base import BaseCommand, CommandError
+7 top from django.db import transaction
+9 top from storeroom import moves
+10 top from storeroom.models import Move, Upload
+class Command BaseCommand
+Command.add_arguments(self, p)
+Command.handle(self, action, tenant, batch, source, destination, apply, **options)
+
+ storeroom/management/commands/storeroom_worker.py
+1 top import json
+3 top from django.conf import settings
+4 top from django.core.management.base import BaseCommand, CommandError
+5 top from django.utils.module_loading import import_string
+7 top from storeroom import workers
+class Command BaseCommand
+Command.add_arguments(self, parser)
+Command.handle(self, action, tenant, limit, after, apply, **kwargs)
+
+ storeroom/migrations/0001_initial.py
+3 top import django.db.models.deletion
+4 top import uuid
+5 top from django.db import migrations, models
+dependencies = []
+class Migration migrations.Migration
+
+ storeroom/migrations/0002_lifecycle.py
+3 top import django.db.models.deletion
+4 top from django.db import migrations, models
+dependencies = [('storeroom', '0001_initial')]
+class Migration migrations.Migration
+
+ storeroom/migrations/0003_metadata_and_retention.py
+3 top from django.db import migrations, models
+dependencies = [('storeroom', '0002_lifecycle')]
+class Migration migrations.Migration
+
+ storeroom/migrations/0004_part.py
+3 top import django.db.models.deletion
+4 top from django.db import migrations, models
+dependencies = [('storeroom', '0003_metadata_and_retention')]
+class Migration migrations.Migration
+
+ storeroom/migrations/0005_quota_upload_initial_storage_upload_native_id_event.py
+3 top import django.db.models.deletion
+4 top from django.db import migrations, models
+dependencies = [('storeroom', '0004_part')]
+class Migration migrations.Migration
+
+ storeroom/migrations/0006_part_locator_part_stage.py
+3 top from django.db import migrations, models
+dependencies = [('storeroom', '0005_quota_upload_initial_storage_upload_native_id_event')]
+class Migration migrations.Migration
+
+ storeroom/migrations/0007_move.py
+3 top import django.db.models.deletion
+4 top from django.db import migrations, models
+dependencies = [('storeroom', '0006_part_locator_part_stage')]
+class Migration migrations.Migration
+
+ storeroom/migrations/0008_recovery_clearance.py
+3 top from django.db import migrations, models
+dependencies = [('storeroom', '0007_move')]
+class Migration migrations.Migration
+
+ storeroom/migrations/0009_pending_locator.py
+3 top from django.db import migrations, models
+dependencies = [('storeroom', '0008_recovery_clearance')]
+class Migration migrations.Migration
+
+ storeroom/migrations/0010_restore_source.py
+3 top from django.db import migrations, models
+dependencies = [('storeroom', '0009_pending_locator')]
+class Migration migrations.Migration
+
+ storeroom/migrations/0011_pending_copy.py
+3 top import django.db.models.deletion
+4 top from django.db import migrations, models
+5 top from django.db.migrations.exceptions import IrreversibleError
+dependencies = [('storeroom', '0010_restore_source')]
+protect_receipts(apps, schema_editor)
+class Migration migrations.Migration
+
+ storeroom/migrations/__init__.py
+
+ storeroom/models.py
+1 top import uuid
+3 top from django.db import models
+15 nested from .documents import open_revision
+20 nested from .api import publish
+class Document models.Model
+binding tenant models.CharField
+binding key models.CharField
+binding head models.PositiveBigIntegerField
+Document.history(self)
+Document.open(self, number)
+Document.publish(self, source, **kwargs)
+class Meta
+class Upload models.Model
+binding id models.UUIDField
+binding document models.ForeignKey
+binding request models.CharField
+binding expected models.PositiveBigIntegerField
+binding storage models.CharField
+binding name models.CharField
+binding version models.TextField
+binding restore_source models.UUIDField
+binding pending_name models.TextField
+binding native_id models.TextField
+binding initial_storage models.CharField
+binding filename models.CharField
+binding content_type models.CharField
+binding author models.CharField
+binding locked_until models.DateTimeField
+binding retain_until models.DateTimeField
+binding withdrawn models.DateTimeField
+binding withdrawn_by models.CharField
+binding digest models.CharField
+binding size models.PositiveBigIntegerField
+binding state models.CharField
+binding created models.DateTimeField
+class Meta
+class Revision models.Model
+binding document models.ForeignKey
+binding number models.PositiveBigIntegerField
+binding upload models.OneToOneField
+binding published models.DateTimeField
+class Meta
+class Replica models.Model
+binding upload models.ForeignKey
+binding storage models.CharField
+binding name models.CharField
+binding version models.TextField
+binding created models.DateTimeField
+class Hold models.Model
+binding upload models.ForeignKey
+binding reference models.CharField
+binding actor models.CharField
+binding created models.DateTimeField
+binding released models.DateTimeField
+binding released_by models.CharField
+class Meta
+class Part models.Model
+binding stage models.CharField
+binding locator models.TextField
+binding upload models.ForeignKey
+binding number models.PositiveIntegerField
+binding digest models.CharField
+binding data models.BinaryField
+binding created models.DateTimeField
+class Meta
+class Quota models.Model
+binding tenant models.CharField
+binding limit models.PositiveBigIntegerField
+class Event models.Model
+binding revision models.OneToOneField
+binding created models.DateTimeField
+binding delivered models.DateTimeField
+binding attempts models.PositiveIntegerField
+binding available models.DateTimeField
+binding lease models.UUIDField
+class Meta
+class Move models.Model
+binding batch models.CharField
+binding upload models.ForeignKey
+binding source models.JSONField
+binding destination models.CharField
+binding copied models.ForeignKey
+binding state models.CharField
+class Meta
+class RecoveryClearance models.Model
+binding tenant models.CharField
+binding incident models.CharField
+binding digest models.CharField
+class PendingCopy models.Model
+binding upload models.ForeignKey
+binding storage models.CharField
+binding name models.TextField
+binding created models.DateTimeField
+class Meta
+
+ storeroom/moves.py
+3 top from django.db import transaction
+4 top from django.utils import timezone
+6 top from . import documents as d
+7 top from . import lifecycle as life
+8 top from .models import Move, Replica
+prepare(tenant, token, batch, destination)
+advance(tenant, step_id, *, rollback=False, inspect=False)
+
+ storeroom/multipart.py
+3 top from hashlib import sha256
+4 top from tempfile import TemporaryFile
+6 top from django.conf import settings
+7 top from django.core.files import File
+8 top from django.db import transaction
+10 top from . import documents as d
+11 top from .models import Part, Upload
+12 top from .stage import backend
+put(tenant, token, number, data, *, digest, authorize)
+status(tenant, token, *, authorize)
+assemble(tenant, token, *, authorize)
+
+ storeroom/native.py
+3 top from django.db import transaction
+5 top from . import documents as d
+6 top from . import versions
+7 top from .models import Upload
+begin(tenant, token, *, authorize)
+put(tenant, token, number, data, *, authorize)
+status(tenant, token, *, authorize)
+complete(tenant, token, *, authorize)
+abort(tenant, token, *, authorize)
+
+ storeroom/outbox.py
+3 top from collections.abc import Mapping
+publication_key(deployment: str, payload: Mapping[str, object]) -> tuple[str, str, str, str]
+
+ storeroom/policies.py
+3 top from dataclasses import dataclass
+4 top from datetime import timedelta
+6 top from django.db import transaction
+7 top from django.db.models import Count, Sum
+8 top from django.utils import timezone
+10 top from . import documents as d
+11 top from . import lifecycle
+12 top from .models import Replica, Upload
+usage(tenant)
+reuse(tenant, token, source_token, *, authorize)
+class Placement
+Placement.reserve(self, **kwargs)
+Placement.transition(self, tenant, token, *, apply=False)
+migrate(tenant, token, alias, *, apply=False)
+
+ storeroom/protection.py
+3 top import re
+4 top from datetime import datetime
+5 top from hashlib import sha256
+7 top from django.conf import settings
+8 top from django.db import transaction
+10 top from .documents import Conflict
+11 top from .evidence import HoldRecord, RevisionRecord, Snapshot, encode, plan
+12 top from .models import Hold, RecoveryClearance, Upload
+require_clearance(tenant: str) -> None
+export_holds(tenant: str) -> bytes
+reconcile_holds(tenant: str, evidence: bytes, *, apply: bool=False) -> int
+
+ storeroom/recovery.py
+3 top from copy import copy
+5 top from .documents import MissingObject, Unverified, VersionMismatch, _verify
+6 top from .versions import latest
+inspect_upload(row, *, verify=True)
+
+ storeroom/stage.py
+3 top import os
+4 top from pathlib import Path
+5 top from typing import Protocol
+6 top from uuid import UUID, uuid4
+8 top from django.conf import settings
+9 top from django.utils.module_loading import import_string
+54 nested from itertools import batched
+55 nested from re import fullmatch
+57 nested from .models import Part
+class Stage Protocol
+Stage.put(self, data: bytes) -> str
+Stage.read(self, key: str) -> bytes
+Stage.discard(self, key: str) -> None
+backend(alias)
+class Directory
+Directory.put(self, data)
+Directory.read(self, key)
+Directory.discard(self, key)
+orphans(alias)
+storeroom/static/storeroom/files.js
+storeroom/templates/storeroom/files.html
+storeroom/templates/storeroom/history.html
+storeroom/templates/storeroom/operations.html
+
+ storeroom/ui.py
+3 top import json
+4 top from hashlib import sha256
+6 top from django.conf import settings
+7 top from django.core.exceptions import PermissionDenied
+8 top from django.db import transaction
+9 top from django.http import HttpResponseRedirect, JsonResponse
+10 top from django.shortcuts import render
+11 top from django.urls import path
+12 top from django.views.decorators.cache import never_cache
+13 top from django.views.decorators.csrf import csrf_protect
+14 top from django.views.decorators.http import require_http_methods
+16 top from . import api
+17 top from . import documents as d
+18 top from . import multipart as mp
+19 top from .downloads import _authorize, _scope, _setting
+20 top from .models import Revision, Upload
+view(fn)
+files(request)
+history(request, document)
+
+ storeroom/urls.py
+1 top from django.urls import path
+3 top from .downloads import download
+
+ storeroom/versions.py
+3 top from contextlib import closing
+4 top from typing import Protocol
+6 top from django.conf import settings
+7 top from django.core.files.storage import storages
+8 top from django.utils.module_loading import import_string
+59 nested from .documents import MissingObject
+79 nested from storages.utils import clean_name
+107 nested from .documents import MissingObject, Unverified, VersionMismatch
+181 nested from contextlib import nullcontext
+183 nested from azure.core.exceptions import ResourceNotFoundError
+185 nested from .documents import MissingObject, VersionMismatch
+218 nested from .documents import MissingObject, VersionMismatch
+class VersionProvider Protocol
+VersionProvider.latest(self, name)
+VersionProvider.read(self, name, version, span=None)
+class Unsupported Exception
+provider(alias, *, required=False)
+capabilities(alias)
+feature(alias, name)
+latest(alias, name)
+source(row)
+class S3
+S3.params(self, name)
+S3.latest(self, name)
+S3.presign(self, name, size, seconds)
+S3.range_read(self, name, version, start, end)
+S3.read(self, name, version, span=None)
+S3.retention(self, name, version)
+S3.protect(self, name, version, until)
+class Compatible
+Compatible.latest(self, name)
+Compatible.read(self, name, version, span=None)
+class Azure
+Azure.blob(self, name, version=None)
+Azure.latest(self, name)
+Azure.read(self, name, version, span=None)
+class GCS
+GCS.latest(self, name)
+GCS.read(self, name, version, span=None)
+validate(alias)
+
+ storeroom/workers.py
+3 top from datetime import timedelta
+4 top from uuid import uuid4
+6 top from django.db import transaction
+7 top from django.utils import timezone
+9 top from . import documents as d
+10 top from . import maintenance
+11 top from .models import Event, Upload
+12 top from .outbox import publication_key as publication_key
+13 top from .policies import usage
+14 top from .protection import require_clearance
+dispatch(tenant, handler, *, limit=50)
+reconcile(tenant, *, apply=False, after=None, limit=50)
+metrics(tenant)

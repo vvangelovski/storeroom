@@ -88,13 +88,20 @@ async def chunks(tenant, key, number, *, size=65536):
 
 def restore(revision, *, expected, request, authorize, author=""):
     """Append a verified historical snapshot. Caller must authorize source access."""
-    doc = revision.document
-    row = revision.upload
-    with doc.open(revision.number) as source:
-        return publish(
-            doc.tenant,
-            doc.key,
-            source,
+    d._outside()
+    if not callable(authorize):
+        raise PermissionError
+    current = d.Revision.objects.select_related("document", "upload").get(
+        pk=revision.pk,
+        document_id=revision.document_id,
+        number=revision.number,
+        upload_id=revision.upload_id,
+    )
+    doc, row = current.document, current.upload
+    with doc.open(current.number) as source:
+        target = d.reserve(
+            tenant=doc.tenant,
+            key=doc.key,
             request=request,
             expected=expected,
             authorize=authorize,
@@ -102,4 +109,10 @@ def restore(revision, *, expected, request, authorize, author=""):
             filename=row.filename,
             content_type=row.content_type,
             storage=row.storage,
+            digest=row.digest,
+            size=row.size,
+            _restore_source=row.pk,
         )
+        if target.state == "reserved":
+            d.write(doc.tenant, target.pk, File(source))
+        return d.finalize(doc.tenant, target.pk, authorize=authorize)

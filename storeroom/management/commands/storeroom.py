@@ -95,6 +95,7 @@ class Command(BaseCommand):
                     head=revision.document.head,
                 )
             if result.get("content") in (
+                "pending_locator",
                 "missing",
                 "mismatch",
                 "unavailable",

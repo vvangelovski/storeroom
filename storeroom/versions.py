@@ -104,7 +104,7 @@ class S3:
         return self.read(name, version, (start, end))
 
     def read(self, name, version, span=None):
-        from .documents import MissingObject, Unverified
+        from .documents import MissingObject, Unverified, VersionMismatch
 
         params = self.params(name)
         if span:
@@ -115,14 +115,12 @@ class S3:
             if exc.response["Error"]["Code"] in ("NoSuchKey", "NoSuchVersion", "404"):
                 raise MissingObject("Missing version") from exc
             raise
-        if result.get("VersionId") != version or (
-            span
-            and (
-                not result.get("ContentRange", "").startswith(
-                    f"bytes {span[0]}-{span[1]}/"
-                )
-                or result["ContentLength"] != span[1] - span[0] + 1
-            )
+        if result.get("VersionId") != version:
+            result["Body"].close()
+            raise VersionMismatch("Unexpected version")
+        if span and (
+            not result.get("ContentRange", "").startswith(f"bytes {span[0]}-{span[1]}/")
+            or result["ContentLength"] != span[1] - span[0] + 1
         ):
             result["Body"].close()
             raise Unverified("Unexpected version or range")
@@ -184,12 +182,25 @@ class Azure:
 
         from azure.core.exceptions import ResourceNotFoundError
 
-        from .documents import MissingObject
+        from .documents import MissingObject, VersionMismatch
 
         try:
             stream = self.blob(name, version).download_blob(max_concurrency=1)
         except ResourceNotFoundError as e:
             raise MissingObject(name) from e
+
+        properties = getattr(stream, "properties", None)
+        if properties is not None:
+            reported = (
+                properties.get("version_id")
+                if isinstance(properties, dict)
+                else getattr(properties, "version_id", None)
+            )
+            if reported != version:
+                close = getattr(stream, "close", None)
+                if callable(close):
+                    close()
+                raise VersionMismatch("Unexpected blob version")
         return nullcontext(stream)
 
 
@@ -204,13 +215,15 @@ class GCS:
         return str(blob.generation) if blob and blob.generation else ""
 
     def read(self, name, version, span=None):
-        from .documents import MissingObject
+        from .documents import MissingObject, VersionMismatch
 
         blob = self.storage.bucket.get_blob(
             self.storage._normalize_name(name), generation=int(version)
         )
-        if not blob or str(blob.generation) != version:
+        if blob is None:
             raise MissingObject(name)
+        if str(blob.generation) != version:
+            raise VersionMismatch("Unexpected generation")
         return blob.open("rb", chunk_size=1024 * 1024, raw_download=True)
 
 

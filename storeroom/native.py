@@ -18,6 +18,8 @@ def _session(tenant, token, authorize, *, states=("native",), lock=False):
         raise PermissionError
     if row.state not in states:
         raise d.Conflict(row.state)
+    if row.state in ("stored", "published"):
+        d._require_transfer_location(row)
     backend = versions.provider(row.storage)
     if not isinstance(backend, versions.S3):
         raise versions.Unsupported("Configure a versioned S3 alias")
