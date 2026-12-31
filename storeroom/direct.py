@@ -1,6 +1,13 @@
 """Trusted callers only. Never accept bucket names or object keys from the client."""
 
-from .documents import Conflict, Unverified, _lookup, _outside, _verify
+from .documents import (
+    Conflict,
+    Unverified,
+    _lookup,
+    _outside,
+    _require_transfer_location,
+    _verify,
+)
 from .models import Upload
 from .versions import feature, latest
 
@@ -26,6 +33,7 @@ def adopt(tenant, token, *, authorize, version=None):
     if row.withdrawn or row.state not in ("reserved", "stored", "published"):
         raise Conflict("Cannot adopt this upload")
     if row.state != "reserved":
+        _require_transfer_location(row)
         if not row.version or (version is not None and row.version != version):
             raise Conflict("Different stored version")
         return row

@@ -17,6 +17,7 @@ Repository="https://github.com/vvangelovski/storeroom"
 Issues="https://github.com/vvangelovski/storeroom/issues"
 
 [project.optional-dependencies]
+django=["Django>=5.2,<7"]
 s3=["django-storages[s3]>=1.14.6"]
 azure=["django-storages[azure]>=1.14.6"]
 gcs=["django-storages[google]>=1.14.6"]

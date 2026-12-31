@@ -83,3 +83,14 @@ operation to reconcile. No confirmation means no new local lock claim.
 The local record blocks withdrawal and primary replacement through expiry.
 Replicas, application holds and older unversioned uploads do not acquire
 a provider lock. This is a retention mechanism, not a compliance certification.
+
+## Retry after a placement change
+
+Direct adoption and native completion refer to the original reservation
+alias and key. Retry while the original object is primary. A different
+alias, a different key on the same alias, or conflicting recorded versions
+at that location can raise Conflict even if both copies have identical bytes
+and matching version strings. Check the authorized published revision and
+the original transfer records before acting. A promoted replica's version
+is not a receipt for the original upload. No historical transfer identity
+is inferred or backfilled.

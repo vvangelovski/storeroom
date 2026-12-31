@@ -66,7 +66,7 @@ Back up SQL before cleanup if you need temporary data for investigation.
 
 For a global, cross-tenant inventory, iterate maintenance.untracked("default")
 as an operator. It lists current lowercase 32-hex keys directly under storeroom/
-that lack upload or replica references on that alias. Storage.listdir must fit
+that lack upload, replica or pending copy references on that alias. Storage.listdir must fit
 in memory. Renamed objects, hidden versions and other prefixes are outside the
 scan. A concurrent copy may appear before its database record. Recheck against
 backups, provider inventory and active writers. Never delete based on this list.
@@ -99,3 +99,53 @@ revision, make a new independent replica and investigate the damaged location.
 No storage object is deleted. Repeat this drill in isolation after restoring SQL
 and before reopening writes. Record elapsed restore time and the newest restored
 revision to evaluate your own recovery objectives.
+
+## Collection after damage or restore
+
+Before cleanup on restored SQL follow the [hold recovery procedure](recovery.md#reopen-a-restored-database-safely).
+For eligible published uploads both preview and apply stream and verify the
+current primary under the upload transaction. Allow a full object read per
+eligible upload and plan for lock duration. A missing, mismatched or
+unreadable primary stops collection even with a good replica. Existing SQL
+parts and external stage references remain available for investigation.
+Repair or independently restore and verify the primary first. A preview
+never authorizes a later apply. Cancelled intents need no published object.
+Resolve any pending locator before collection.
+
+Placement writers must use the same upload lock. SQLite lacks row-level
+select-for-update protection, so serialize writers and maintenance. Quiesce
+external changes during verification and collection. SQL cannot prevent
+a provider deleting or replacing bytes after verification. Keep independent
+backups. Holds protect published revisions and do not require retaining
+redundant staging data. A competing repair can report a healthy-primary
+conflict. Re-audit and retry from the last confirmed cursor.
+
+## Investigate uncertain copies
+
+After a renamed save, the library records the returned key before verifying
+and registering the replica. A successful registration removes the pending
+receipt in the same transaction. Stop copy workers before inspecting. In a
+private Django shell, use a known upload UUID and confirmed tenant.
+
+```python
+from storeroom import maintenance
+
+pending = list(maintenance.pending_copies("north", token))
+```
+
+Each pair is a storage alias and a private key. The receipt is evidence of a
+save response only. It grants no read or promotion authority. It is excluded
+from audit and repair candidates. A later successful copy leaves earlier
+unresolved receipts available for investigation. Compare with provider
+inventory, versions, backup state and active writers. Never delete or
+promote based on a pending locator. If the receipt itself cannot be saved,
+handle LocatorError privately as described in [recovery](recovery.md).
+A process loss before the receipt still requires independent inventory.
+
+A contradictory version response raises documents.VersionMismatch, a subtype
+of Unverified. Audit, repair and collection stop. Investigate provider mapping,
+object identity and permissions before retrying. Genuine missing objects and
+content mismatches remain eligible for verified repair. The Azure adapter
+checks returned version_id when the downloader supplies properties. A
+stream without properties still depends on the client's pinned request
+contract. Confirm this contract independently before enabling cleanup.

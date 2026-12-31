@@ -1,6 +1,5 @@
 """Trusted application API. Authorize tenant and document in the caller."""
 
-import re
 from hashlib import sha256
 from io import BytesIO
 from tempfile import TemporaryFile
@@ -12,6 +11,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
+from . import core as _core
+from .core._validation import matches_digest as _matches_digest
 from .models import Document, Event, Quota, Revision, Upload
 from .versions import latest
 from .versions import source as object_source
@@ -21,8 +22,22 @@ class Conflict(Exception):
     """Stale head, reused intent or incompatible state."""
 
 
+class LocatorError(Exception):
+    """Neither SQL receipt nor placement could be confirmed. Keep details private."""
+
+    def __init__(self, row, name, *, storage=None):
+        super().__init__("Storage locator persistence failed")
+        self.token = row.pk
+        self.storage = storage or row.storage
+        self.name = name
+
+
 class Unverified(Exception):
     """Stored bytes do not match the reservation."""
+
+
+class VersionMismatch(Unverified):
+    """Provider response does not establish the requested version identity."""
 
 
 class MissingObject(Unverified):
@@ -47,40 +62,21 @@ def reserve(
     content_type="application/octet-stream",
     author="",
     authorize=None,
+    _restore_source=None,
 ):
     _outside()
-    for value in (tenant, key, request, storage):
-        if (
-            not isinstance(value, str)
-            or not value.strip()
-            or len(value) > 128
-            or "\0" in value
-        ):
-            raise ValueError("Invalid identifier")
-    if (
-        type(expected) is not int
-        or expected < 0
-        or type(size) is not int
-        or size < 0
-        or not re.fullmatch("[a-f0-9]{64}", digest)
-    ):
-        raise ValueError("Invalid upload metadata")
-    if (
-        not isinstance(filename, str)
-        or len(filename) > 255
-        or filename in (".", "..")
-        or not isinstance(author, str)
-        or len(author) > 128
-        or any(ord(c) < 32 or ord(c) == 127 for c in filename + author)
-        or "/" in filename
-        or chr(92) in filename
-        or not isinstance(content_type, str)
-        or len(content_type) > 128
-        or not re.fullmatch(
-            r"[a-zA-Z0-9][a-zA-Z0-9.+_-]*/[a-zA-Z0-9][a-zA-Z0-9.+_-]*", content_type
-        )
-    ):
-        raise ValueError("Invalid revision metadata")
+    _core.validate_upload(
+        tenant=tenant,
+        key=key,
+        request=request,
+        expected=expected,
+        digest=digest,
+        size=size,
+        storage=storage,
+        filename=filename,
+        content_type=content_type,
+        author=author,
+    )
     storages[storage]
     with transaction.atomic():
         quota = (
@@ -92,6 +88,7 @@ def reserve(
             tenant=tenant, key=key
         )
         intent = dict(
+            restore_source=_restore_source,
             expected=expected,
             digest=digest,
             size=size,
@@ -108,6 +105,10 @@ def reserve(
         if old:
             original = {k: getattr(old, k) for k in intent}
             original["storage"] = old.initial_storage or old.storage
+            if _restore_source is not None:
+                # Restore has no caller-specified destination. Freeze its derived
+                # alias on first reservation, still comparing source and intent.
+                intent["storage"] = original["storage"]
             if original != intent:
                 raise Conflict("Request reused with different metadata")
             if authorize is not None and authorize(doc, old) is not True:
@@ -132,6 +133,19 @@ def _lookup(tenant, token):
     return Upload.objects.get(document__tenant=tenant, pk=token)
 
 
+def _require_transfer_location(row):
+    # Direct and native uploads use the exclusive reservation key. A version
+    # string alone does not identify an object after a placement change.
+    if (
+        row.name != f"storeroom/{row.pk.hex}"
+        or (row.initial_storage and row.storage != row.initial_storage)
+        or row.replica_set.filter(storage=row.storage, name=row.name)
+        .exclude(version=row.version)
+        .exists()
+    ):
+        raise Conflict("Cannot confirm transfer at changed location")
+
+
 def write(tenant, token, content):
     _outside()
     row = _lookup(tenant, token)
@@ -144,7 +158,28 @@ def _store(row, content):
     actual = storages[row.storage].save(row.name, content)
     # A backend may allocate another name. Preserve it even on cancellation.
     if actual != row.name:
-        Upload.objects.filter(pk=row.pk, state="writing").update(name=actual)
+        attempt = Upload.objects.filter(
+            pk=row.pk,
+            name=row.name,
+            storage=row.storage,
+            state__in=("writing", "cancelled"),
+        )
+        # Independent autocommit receipt survives failure of the name update.
+        try:
+            if not attempt.update(pending_name=actual):
+                raise LocatorError(row, actual)
+        except Exception:
+            # Even a failed receipt acknowledgement may have committed.
+            try:
+                if not attempt.update(name=actual, pending_name=""):
+                    raise LocatorError(row, actual)
+            except Exception:
+                raise LocatorError(row, actual) from None
+        else:
+            if not attempt.filter(pending_name=actual).update(
+                name=actual, pending_name=""
+            ):
+                raise Conflict("Storage locator changed")
     version = latest(row.storage, actual)
     Upload.objects.filter(pk=row.pk, state="writing").update(
         state="stored", version=version
@@ -185,7 +220,7 @@ def _verify(row, out=None):
             checksum.update(data)
             if out is not None:
                 out.write(data)
-    if total != row.size or checksum.hexdigest() != row.digest:
+    if not _matches_digest(row.size, row.digest, total, checksum.hexdigest()):
         raise Unverified("Content mismatch")
 
 
@@ -197,7 +232,7 @@ def finalize(tenant, token, *, authorize):
 
 def _check_publication(row):
     token = row.pk
-    if row.state not in ("writing", "stored", "published"):
+    if row.pending_name or row.state not in ("writing", "stored", "published"):
         raise Conflict(row.state)
     version = row.version
     if row.state == "writing":
@@ -242,6 +277,9 @@ def finalize_many(tenant, tokens, *, authorize):
 
 
 def _publish(tenant, row, version, authorize):
+    from .protection import require_clearance
+
+    require_clearance(tenant)
     token = row.pk
     with transaction.atomic():
         doc = Document.objects.select_for_update().get(
@@ -249,7 +287,8 @@ def _publish(tenant, row, version, authorize):
         )
         current = Upload.objects.select_for_update().get(pk=token, document=doc)
         if (
-            current.name != row.name
+            current.pending_name
+            or current.name != row.name
             or current.storage != row.storage
             or current.state not in ("writing", "stored", "published")
             or current.withdrawn
@@ -315,7 +354,7 @@ def read_bytes(tenant, key, number, *, limit=8 * 1024 * 1024):
         if (
             len(data) != row.size
             or stream.read(1)
-            or sha256(data).hexdigest() != row.digest
+            or not _core.matches_content(data, size=row.size, digest=row.digest)
         ):
             raise Unverified("Content mismatch")
     return data

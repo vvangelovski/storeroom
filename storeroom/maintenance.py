@@ -11,21 +11,38 @@ from django.utils import timezone
 
 from . import documents as d
 from .lifecycle import _location, _row, promote
-from .models import Replica, Upload
+from .models import PendingCopy, Replica, Upload
 
 
 def collect(tenant, token, *, age=timedelta(days=1), apply=False):
     """Collect SQL buffers only after publication or cancellation."""
+    from .protection import require_clearance
+
+    require_clearance(tenant)
     if age < timedelta(0):
         raise ValueError("Negative age")
     with transaction.atomic():
         row = Upload.objects.select_for_update().get(document__tenant=tenant, pk=token)
         if row.state not in ("published", "cancelled"):
             raise d.Conflict("Upload still active")
+        if row.pending_name:
+            raise d.Conflict("Recover storage locator before collection")
         parts = row.part_set.all()
         newest = parts.aggregate(last=Max("created"))["last"]
         if not newest or newest > timezone.now() - age:
             return 0
+        if row.state == "published":
+            # Keep the placement lock through verification and deletion. Never
+            # trust an earlier preview or assume that a replica still exists.
+            d._verify(row)
+            if not Upload.objects.filter(
+                pk=row.pk,
+                state="published",
+                digest=row.digest,
+                size=row.size,
+                **_location(row),
+            ).exists():
+                raise d.Conflict("Primary changed during collection")
         count = parts.count()
         if apply:
             from .stage import backend
@@ -41,6 +58,12 @@ def collect(tenant, token, *, age=timedelta(days=1), apply=False):
         return count
 
 
+def pending_copies(tenant, token):
+    """Private inventory only. Reconcile with provider records before acting."""
+    row = d._lookup(tenant, token)
+    return row.pendingcopy_set.order_by("pk").values_list("storage", "name")
+
+
 def untracked(alias):
     """Global alias inventory, including all tenants. Report current keys only."""
     try:
@@ -52,7 +75,12 @@ def untracked(alias):
     ]
     for start in range(0, len(names), 400):
         batch = set(names[start : start + 400])
-        for model in (Upload, Replica):
+        batch.difference_update(
+            Upload.objects.filter(storage=alias, pending_name__in=batch).values_list(
+                "pending_name", flat=True
+            )
+        )
+        for model in (Upload, Replica, PendingCopy):
             batch.difference_update(
                 model.objects.filter(storage=alias, name__in=batch).values_list(
                     "name", flat=True
@@ -66,6 +94,8 @@ def _check(row):
         d._verify(row)
     except (FileNotFoundError, d.MissingObject):
         return "missing"
+    except d.VersionMismatch:
+        raise
     except d.Unverified:
         return "mismatch"
     return "verified"
@@ -118,3 +148,17 @@ def expire(tenant, token, *, idle=timedelta(days=7), apply=False):
             row.state = "cancelled"
             row.save(update_fields=["state"])
         return True
+
+
+@transaction.atomic
+def recover_locator(tenant, token, *, apply=False):
+    """Attach only the recorded save receipt. Never revive or delete an object."""
+    row = Upload.objects.select_for_update().get(document__tenant=tenant, pk=token)
+    if not row.pending_name:
+        return False
+    if row.state not in ("writing", "cancelled"):
+        raise d.Conflict("Unexpected pending locator")
+    if apply:
+        row.name, row.pending_name = row.pending_name, ""
+        row.save(update_fields=["name", "pending_name"])
+    return True

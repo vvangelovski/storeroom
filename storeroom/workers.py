@@ -8,8 +8,10 @@ from django.utils import timezone
 
 from . import documents as d
 from . import maintenance
+from .core import publication_key as publication_key
 from .models import Event, Upload
 from .policies import usage
+from .protection import require_clearance
 
 
 def dispatch(tenant, handler, *, limit=50):
@@ -17,6 +19,7 @@ def dispatch(tenant, handler, *, limit=50):
     d._outside()
     if type(limit) is not int or not 1 <= limit <= 1000:
         raise ValueError("Expected limit from 1 to 1000")
+    require_clearance(tenant)
     counts = {"delivered": 0, "failed": 0, "lost": 0}
     for _ in range(limit):
         with transaction.atomic():

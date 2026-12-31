@@ -38,7 +38,7 @@ do not prove integrity. Finalize re-reads and hashes the pinned version.
 |---|---|
 | Creation succeeded but SQL did not commit | Retry begin. Bucket lifecycle must abort the unrecorded session. |
 | Client lost part acknowledgments | Inspect status and resend uncertain numbers. Stop writers before completion. |
-| Completion response lost | Retry complete on the same token. A missing session triggers a latest-version lookup on its exclusive key. Finalize checks all bytes. |
+| Completion response lost | Retry complete on the same token before changing placement. After promotion check the revision and original provider receipt instead. A missing session triggers a latest-version lookup on its exclusive key. Finalize checks all bytes. |
 | Wrong whole digest | Never publish. Cancel the stored intent and start again. Review the completed object manually. |
 | Abandoned native session | Call native.abort with authorization. Stop in-flight requests first and check provider inventory afterward. |
 
@@ -97,7 +97,22 @@ Set STOREROOM_OUTBOX=True on every publisher. Set STOREROOM_EVENT_HANDLER
 to a synchronous callable or dotted path accepting one dict. Each new
 publication creates one Event in the same transaction. The payload contains
 id, type (revision.published), tenant, key, number and token. Existing revisions
-are not backfilled. Deduplicate by deployment and event ID. An event records
+are not backfilled. Use a stable deployment namespace and deduplicate by
+`workers.publication_key(deployment, payload)`. This tuple contains deployment,
+tenant, event type and upload token. Receivers can import the same function
+from `storeroom.outbox` without initializing Django. One upload publishes at most one revision.
+Keep the tuple as separate columns or encode it unambiguously. Atomically
+record it with the receiver effect. Event id is a local row number that can
+repeat for a different upload after SQL restore.
+
+Follow the [SQLite cutover runbook](upgrade-0011.md) for restored queues.
+With recovery settings configured, dispatch checks tenant clearance before
+claiming any events. For existing consumers, backfill receiver identities from preserved original
+payloads before switching. Reconcile receiver effects with independent history
+before resuming dispatch after rollback. An ID-only ledger cannot disambiguate
+reused numbers. Do not infer identity from the restored database or blindly
+redeliver uncertain effects. Alert on inconsistent payloads for one token.
+The payload shape is unchanged. An event records
 history and does not grant permission to read a withdrawn document.
 
 ```sh

@@ -1,6 +1,9 @@
 """Read-only checks for known reservations. Never infer ownership from object names."""
 
-from .documents import MissingObject, Unverified, _verify
+from copy import copy
+
+from .documents import MissingObject, Unverified, VersionMismatch, _verify
+from .versions import latest
 
 
 def inspect_upload(row, *, verify=True):
@@ -11,6 +14,8 @@ def inspect_upload(row, *, verify=True):
         expected=row.expected,
         head=row.document.head,
     )
+    if row.pending_name:
+        return dict(result, content="pending_locator", action="recover_locator")
     if not verify:
         return result
     if row.state == "native":
@@ -23,10 +28,19 @@ def inspect_upload(row, *, verify=True):
         )
     if row.state == "reserved":
         return dict(result, content="not_written", action="none")
+    if row.state == "writing":
+        # Preview the same pinned candidate as finalize without mutating the intent.
+        row = copy(row)
+        try:
+            row.version = latest(row.storage, row.name)
+        except ValueError:
+            return dict(result, content="unavailable", action="review")
     try:
         _verify(row)
     except (MissingObject, FileNotFoundError):
         check = "missing"
+    except VersionMismatch:
+        raise
     except Unverified:
         check = "mismatch"
     else:

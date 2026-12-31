@@ -35,6 +35,8 @@ class Upload(models.Model):
     storage = models.CharField(max_length=128)
     name = models.CharField(max_length=512)
     version = models.TextField(blank=True, default="")
+    restore_source = models.UUIDField(null=True, editable=False)
+    pending_name = models.TextField(blank=True, default="")
     native_id = models.TextField(blank=True, default="")
     initial_storage = models.CharField(max_length=128, blank=True, default="")
     filename = models.CharField(max_length=255, blank=True, default="")
@@ -123,3 +125,25 @@ class Move(models.Model):
 
     class Meta:
         unique_together = (("batch", "upload"),)
+
+
+class RecoveryClearance(models.Model):
+    """Only valid for an independently configured restore incident and evidence."""
+
+    tenant = models.CharField(max_length=128, primary_key=True)
+    incident = models.CharField(max_length=128)
+    digest = models.CharField(max_length=64)
+
+
+class PendingCopy(models.Model):
+    """Unverified alternate save receipt for private operator investigation."""
+
+    upload = models.ForeignKey(Upload, on_delete=models.PROTECT, db_index=False)
+    storage = models.CharField(max_length=128)
+    name = models.TextField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["upload", "id"], name="storeroom_copy_by_upload")
+        ]

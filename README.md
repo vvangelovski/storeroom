@@ -4,6 +4,8 @@
 
 Versioned documents and recoverable uploads for Django applications.
 
+[Standalone Python core and Django bridge](docs/core.md) · Pure revision values work without configured settings. Django remains a required installation dependency.
+
 **0.1.0b1 · M95 local candidate** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
 
 [Browser uploads, history, provider migration and qualification](docs/beta.md) · [Open release gates](docs/candidate.md)
@@ -54,6 +56,8 @@ the underlying media directory or bucket. Keep URLs out of logs and do
 not cache responses upstream. The lower-level Python API still trusts its caller.
 
 ## Try a signed revision
+
+Before reopening restored SQL, follow the [independent hold reconciliation procedure](docs/recovery.md#reopen-a-restored-database-safely). Review [upgrade and rollback](docs/beta.md#upgrade-and-rollback) before changing versions.
 
 Install from a checkout with `python -m pip install .`, add `"storeroom"` to INSTALLED_APPS and run `python manage.py migrate`. Use a private default storage. In a disposable Django shell:
 
