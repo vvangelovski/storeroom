@@ -1,0 +1,53 @@
+name: Performance
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: disposable
+        ports:
+          - 5432/tcp
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y libmagic1
+          python -m pip install '.[s3,attachments]' 'Django~=5.2.0' 'psycopg[binary]' 'moto[s3]>=5,<6' django-cleanup django-filer django-versatileimagefield
+          mkdir results
+          python -m pip freeze > results/packages.txt
+      - name: Compare maintenance and procurement on disk and Moto
+        run: |
+          python -m experiments.beta.domain > results/disk.jsonl
+          python -c 'from experiments.beta.domain import main; main(emulated=True)' > results/moto.jsonl
+      - name: Compare M95 and current code on the same PostgreSQL runner
+        env:
+          POSTGRES_PASSWORD: disposable
+          STOREROOM_PG: ${{ job.services.postgres.ports['5432'] }}
+          PROFILE_DISK: '1'
+          DJANGO_SETTINGS_MODULE: tests.settings
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" 2b962963dca9fd8d55d70d89a3469ccb8f9915f5
+          (cd "$RUNNER_TEMP/base" && python -m experiments.beta.profile) > results/base.jsonl
+          python -m experiments.beta.profile > results/current.jsonl
+          python -m experiments.beta.budget results/base.jsonl results/current.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-${{ github.run_id }}
+          path: results/
+          retention-days: 30

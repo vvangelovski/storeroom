@@ -84,3 +84,22 @@ async def chunks(tenant, key, number, *, size=65536):
             yield block
     finally:
         await sync_to_async(stream.close)()
+
+
+def restore(revision, *, expected, request, authorize, author=""):
+    """Append a verified historical snapshot. Caller must authorize source access."""
+    doc = revision.document
+    row = revision.upload
+    with doc.open(revision.number) as source:
+        return publish(
+            doc.tenant,
+            doc.key,
+            source,
+            request=request,
+            expected=expected,
+            authorize=authorize,
+            author=author,
+            filename=row.filename,
+            content_type=row.content_type,
+            storage=row.storage,
+        )

@@ -6,6 +6,7 @@ from io import BytesIO
 from tempfile import TemporaryFile
 
 from django.conf import settings
+from django.core.files import File
 from django.core.files.storage import storages
 from django.db import transaction
 from django.utils import timezone
@@ -164,7 +165,20 @@ def _verify(row, out=None):
     total = 0
     checksum = sha256()
     with object_source(row) as source:
-        while data := source.read(65536):
+        readinto = getattr(source, "readinto", None)
+        buffer = (
+            memoryview(bytearray(256 * 1024))
+            if callable(readinto)
+            and (type(source).__module__ == "_io" or type(source) is File)
+            else None
+        )
+
+        def block():
+            if buffer is None:
+                return source.read(256 * 1024)
+            return buffer[: readinto(buffer)]
+
+        while data := block():
             total += len(data)
             if total > row.size:
                 raise Unverified("Unexpected size")
@@ -178,6 +192,11 @@ def _verify(row, out=None):
 def finalize(tenant, token, *, authorize):
     """Also recover a completed write after loss of its acknowledgment."""
     row = _lookup(tenant, token)
+    return _publish(tenant, row, _check_publication(row), authorize)
+
+
+def _check_publication(row):
+    token = row.pk
     if row.state not in ("writing", "stored", "published"):
         raise Conflict(row.state)
     version = row.version
@@ -197,6 +216,33 @@ def finalize(tenant, token, *, authorize):
             raise Unverified("Scanner did not approve")
     else:
         _verify(row)
+    return version
+
+
+def finalize_many(tenant, tokens, *, authorize):
+    """Atomic publication, stable lock ordering, results in caller order."""
+    from uuid import UUID
+
+    _outside()
+    tokens = [UUID(str(token)) for token in tokens]
+    rows = list(
+        Upload.objects.filter(document__tenant=tenant, pk__in=tokens).order_by(
+            "document_id", "pk"
+        )
+    )
+    if len(rows) != len(tokens):
+        raise Conflict("Unknown or duplicate upload")
+    checked = [(row, _check_publication(row)) for row in rows]
+    with transaction.atomic():
+        results = {
+            row.pk: _publish(tenant, row, version, authorize)
+            for row, version in checked
+        }
+        return [results[token] for token in tokens]
+
+
+def _publish(tenant, row, version, authorize):
+    token = row.pk
     with transaction.atomic():
         doc = Document.objects.select_for_update().get(
             pk=row.document_id, tenant=tenant

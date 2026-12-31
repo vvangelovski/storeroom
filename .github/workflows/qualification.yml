@@ -1,0 +1,58 @@
+name: Qualification
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install build twine
+      - run: python -m build && python -m twine check dist/*
+      - name: Install each distribution in a fresh environment
+        run: |
+          for pkg in dist/*.whl dist/*.tar.gz; do
+            venv=$(mktemp -d)
+            python -m venv "$venv"
+            "$venv/bin/pip" install "$pkg"
+            "$venv/bin/pip" check
+            "$venv/bin/python" -I ci/tutorial.py
+            "$venv/bin/python" -I - <<'PY'
+          from importlib.resources import files
+          for path in ("static/storeroom/files.js","templates/storeroom/files.html","templates/storeroom/history.html"):
+              assert files("storeroom").joinpath(path).is_file(), path
+          PY
+          done
+      - run: python -m pip install dist/*.whl
+      - run: python -m experiments.beta.drill
+      - run: python -m examples.contracts
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install . playwright
+      - run: npm install --no-save --ignore-scripts axe-core@4
+      - run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - run: python -m django test ci.browser --settings=ci.browser_settings
+        env:
+          BROWSER: ${{ matrix.browser }}

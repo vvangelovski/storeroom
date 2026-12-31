@@ -1,0 +1,4 @@
+{"versions": {"django": "5.2.20", "moto": "5.2.7", "boto3": "1.45.11", "django-storages": "1.14.6"}, "bytes": 16777216}
+{"mode": "boto3", "median_ms": [83.733446, 97.400194], "samples": [[83.733446, 97.400194]]}
+{"mode": "django-storages", "median_ms": [85.32835, 96.534805], "samples": [[85.32835, 96.534805]]}
+{"mode": "native", "median_ms": [120.950853, 133.059711], "samples": [[120.950853, 133.059711]]}

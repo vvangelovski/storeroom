@@ -20,7 +20,7 @@ def allow(*args):
     return True
 
 
-def run():
+def run(rounds=12):
     from moto import mock_aws
 
     with mock_aws():
@@ -30,7 +30,7 @@ def run():
         client.put_bucket_versioning(
             Bucket=bucket, VersioningConfiguration={"Status": "Enabled"}
         )
-        measure(client, bucket, "us-east-1")
+        measure(client, bucket, "us-east-1", rounds=rounds)
 
 
 def measure(client, bucket, region, *, location="", rounds=12):
@@ -80,8 +80,16 @@ def measure(client, bucket, region, *, location="", rounds=12):
                 )
                 native.begin("demo", row.pk, authorize=allow)
                 for number, data in enumerate(parts, 1):
+                    if number == 2:
+                        native.begin("demo", row.pk, authorize=allow)
+                        if [
+                            item[:2]
+                            for item in native.status("demo", row.pk, authorize=allow)
+                        ] != [(1, len(parts[0]))]:
+                            raise RuntimeError("Resume manifest mismatch")
                     native.put("demo", row.pk, number, data, authorize=allow)
-                native.complete("demo", row.pk, authorize=allow)
+                pinned = native.complete("demo", row.pk, authorize=allow)
+                params["Key"] = f"{location}/{row.name}" if location else row.name
                 written = perf_counter_ns()
                 d.finalize("demo", row.pk, authorize=allow)
             else:
@@ -108,6 +116,11 @@ def measure(client, bucket, region, *, location="", rounds=12):
                 if checksum.hexdigest() != digest:
                     raise RuntimeError("Digest mismatch")
             end = perf_counter_ns()
+            if location:
+                print(
+                    json.dumps(dict(cleanup_candidate=params, version=pinned)),
+                    flush=True,
+                )
             if iteration >= min(2, rounds - 1):
                 samples[mode].append([(written - start) / 1e6, (end - start) / 1e6])
     print(

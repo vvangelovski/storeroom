@@ -45,6 +45,36 @@ class Native(TransactionTestCase):
             )
         )
 
+    def test_provider_gate(self):
+        from experiments.beta.qualify import qualify
+        from storeroom import versions
+
+        with self.settings(STOREROOM_VERSIONED_ALIASES=[], STOREROOM_PROVIDERS={}):
+            with self.assertRaises(versions.Unsupported):
+                qualify("default", "local", expected={"read"})
+            self.assertNotIn("upload", qualify("default", "local", expected=set()))
+            report = qualify("default", "local", expected=set(), write=True)
+            self.assertFalse(report["primary"]["version"])
+        with self.settings(STOREROOM_PROVIDERS={"default": versions.Compatible}):
+            report = qualify(
+                "default", "local", expected={"latest", "read"}, write=True
+            )
+            self.assertTrue(report["primary"]["version"])
+
+    def test_compatible(self):
+        from storeroom import versions
+
+        with self.settings(STOREROOM_PROVIDERS={"default": versions.Compatible}):
+            self.assertEqual(versions.validate("default"), {"latest", "read"})
+            row = reserve()
+            with self.assertRaises(versions.Unsupported):
+                native.begin("shop", row.pk, authorize=allow)
+            from django.core.files.base import ContentFile
+
+            d.write("shop", row.pk, ContentFile(b"signed"))
+            publish(row)
+            self.assertEqual(d.read_bytes("shop", "agreement", 1), b"signed")
+
     def test_resume(self):
         data = b"a" * native.CHUNK
         row = reserve(data=data + b"tail")
@@ -139,6 +169,23 @@ class Native(TransactionTestCase):
         native.complete(*key, authorize=allow)
         with self.assertRaises(d.Unverified):
             publish(row)
+
+    def test_trial_cleanup(self):
+        from unittest.mock import Mock
+
+        from experiments.m70.aws import remove_version
+
+        client = Mock()
+        client.head_object.return_value = {"VersionId": "one"}
+        run = "b" * 32
+        args = (client, "bucket", "123", run)
+        key = f"storeroom-trial/{run}/" + "c" * 32
+        with self.assertRaises(ValueError):
+            remove_version(*args, key + "x", "one", apply=True)
+        params = remove_version(*args, key, "one")
+        client.delete_object.assert_not_called()
+        remove_version(*args, key, "one", apply=True)
+        client.delete_object.assert_called_once_with(**params)
 
 
 @skipUnless(os.getenv("STOREROOM_S3"), "RustFS")

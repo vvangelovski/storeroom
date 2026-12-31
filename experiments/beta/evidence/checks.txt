@@ -1,0 +1,141 @@
+All checks passed!
+94 files already formatted
+No changes detected
+No changes detected
+{"revisions": 2, "attachments": 1, "deliveries": {"delivered": 3, "failed": 0, "lost": 0}, "restored": true, "metrics": {"states": {"published": {"count": 3, "bytes": 19}}, "charged": 19, "replicas": 2, "pending": 0, "retrying": 0, "due": 0}}
+Pump 17 • two photo records • first photo repaired
+Order • two quotes • held signed copy retrieved
+Recovered exact revision and active hold
+3.12 5.2
+Creating test database for alias 'default'...
+.........ss.s............s...ssssssssssssss......................s............s.s.s..s..ss.
+----------------------------------------------------------------------
+Ran 91 tests in 0.497s
+
+OK (skipped=25)
+Destroying test database for alias 'default'...
+Found 91 test(s).
+System check identified no issues (0 silenced).
+No changes detected
+Pump 17 • two photo records • first photo repaired
+Order • two quotes • held signed copy retrieved
+{"revisions": 2, "attachments": 1, "deliveries": {"delivered": 3, "failed": 0, "lost": 0}, "restored": true, "metrics": {"states": {"published": {"count": 3, "bytes": 19}}, "charged": 19, "replicas": 2, "pending": 0, "retrying": 0, "due": 0}}
+3.12 6.0
+Creating test database for alias 'default'...
+.........ss.s............s...ssssssssssssss......................s............s.s.s..s..ss.
+----------------------------------------------------------------------
+Ran 91 tests in 0.506s
+
+OK (skipped=25)
+Destroying test database for alias 'default'...
+Found 91 test(s).
+System check identified no issues (0 silenced).
+No changes detected
+Pump 17 • two photo records • first photo repaired
+Order • two quotes • held signed copy retrieved
+{"revisions": 2, "attachments": 1, "deliveries": {"delivered": 3, "failed": 0, "lost": 0}, "restored": true, "metrics": {"states": {"published": {"count": 3, "bytes": 19}}, "charged": 19, "replicas": 2, "pending": 0, "retrying": 0, "due": 0}}
+3.12 6.1
+Creating test database for alias 'default'...
+.........ss.s............s...ssssssssssssss......................s............s.s.s..s..ss.
+----------------------------------------------------------------------
+Ran 91 tests in 0.509s
+
+OK (skipped=25)
+Destroying test database for alias 'default'...
+Found 91 test(s).
+System check identified no issues (0 silenced).
+No changes detected
+Pump 17 • two photo records • first photo repaired
+Order • two quotes • held signed copy retrieved
+{"revisions": 2, "attachments": 1, "deliveries": {"delivered": 3, "failed": 0, "lost": 0}, "restored": true, "metrics": {"states": {"published": {"count": 3, "bytes": 19}}, "charged": 19, "replicas": 2, "pending": 0, "retrying": 0, "due": 0}}
+3.14 5.2
+Creating test database for alias 'default'...
+.........ss.s............s...ssssssssssssss......................s............s.s.s..s..ss.
+----------------------------------------------------------------------
+Ran 91 tests in 0.516s
+
+OK (skipped=25)
+Destroying test database for alias 'default'...
+Found 91 test(s).
+System check identified no issues (0 silenced).
+No changes detected
+Pump 17 • two photo records • first photo repaired
+Order • two quotes • held signed copy retrieved
+{"revisions": 2, "attachments": 1, "deliveries": {"delivered": 3, "failed": 0, "lost": 0}, "restored": true, "metrics": {"states": {"published": {"count": 3, "bytes": 19}}, "charged": 19, "replicas": 2, "pending": 0, "retrying": 0, "due": 0}}
+3.14 6.0
+Creating test database for alias 'default'...
+.........ss.s............s...ssssssssssssss......................s............s.s.s..s..ss.
+----------------------------------------------------------------------
+Ran 91 tests in 0.534s
+
+OK (skipped=25)
+Destroying test database for alias 'default'...
+Found 91 test(s).
+System check identified no issues (0 silenced).
+No changes detected
+Pump 17 • two photo records • first photo repaired
+Order • two quotes • held signed copy retrieved
+{"revisions": 2, "attachments": 1, "deliveries": {"delivered": 3, "failed": 0, "lost": 0}, "restored": true, "metrics": {"states": {"published": {"count": 3, "bytes": 19}}, "charged": 19, "replicas": 2, "pending": 0, "retrying": 0, "due": 0}}
+3.14 6.1
+Creating test database for alias 'default'...
+.........ss.s............s...ssssssssssssss......................s............s.s.s..s..ss.
+----------------------------------------------------------------------
+Ran 91 tests in 0.541s
+
+OK (skipped=25)
+Destroying test database for alias 'default'...
+Found 91 test(s).
+System check identified no issues (0 silenced).
+No changes detected
+Pump 17 • two photo records • first photo repaired
+Order • two quotes • held signed copy retrieved
+{"revisions": 2, "attachments": 1, "deliveries": {"delivered": 3, "failed": 0, "lost": 0}, "restored": true, "metrics": {"states": {"published": {"count": 3, "bytes": 19}}, "charged": 19, "replicas": 2, "pending": 0, "retrying": 0, "due": 0}}
+waiting for server to start.... done
+server started
+waiting for server to shut down.... done
+server stopped
+Name                                                                               Stmts   Miss  Cover
+------------------------------------------------------------------------------------------------------
+storeroom/__init__.py                                                                  0      0   100%
+storeroom/api.py                                                                      41      3    93%
+storeroom/apps.py                                                                      4      0   100%
+storeroom/contrib/__init__.py                                                          0      0   100%
+storeroom/contrib/backroom.py                                                         20      0   100%
+storeroom/contrib/fieldroom.py                                                         8      0   100%
+storeroom/contrib/frontroom.py                                                        41      8    80%
+storeroom/contrib/rest.py                                                             17      0   100%
+storeroom/contrib/rooms.py                                                            25      0   100%
+storeroom/direct.py                                                                   33      2    94%
+storeroom/documents.py                                                               188      8    96%
+storeroom/downloads.py                                                               112      4    96%
+storeroom/fields.py                                                                   71      7    90%
+storeroom/lifecycle.py                                                               101      2    98%
+storeroom/maintenance.py                                                              85      3    96%
+storeroom/management/__init__.py                                                       0      0   100%
+storeroom/management/commands/__init__.py                                              0      0   100%
+storeroom/management/commands/storeroom.py                                            60      3    95%
+storeroom/management/commands/storeroom_import.py                                     39      5    87%
+storeroom/management/commands/storeroom_maintenance.py                                50      2    96%
+storeroom/management/commands/storeroom_move.py                                       37      2    95%
+storeroom/management/commands/storeroom_worker.py                                     36      0   100%
+storeroom/migrations/0001_initial.py                                                   7      0   100%
+storeroom/migrations/0002_lifecycle.py                                                 5      0   100%
+storeroom/migrations/0003_metadata_and_retention.py                                    4      0   100%
+storeroom/migrations/0004_part.py                                                      5      0   100%
+storeroom/migrations/0005_quota_upload_initial_storage_upload_native_id_event.py       5      0   100%
+storeroom/migrations/0006_part_locator_part_stage.py                                   4      0   100%
+storeroom/migrations/0007_move.py                                                      5      0   100%
+storeroom/migrations/__init__.py                                                       0      0   100%
+storeroom/models.py                                                                   94      0   100%
+storeroom/moves.py                                                                    48      1    98%
+storeroom/multipart.py                                                                68      0   100%
+storeroom/native.py                                                                   77      8    90%
+storeroom/policies.py                                                                 68      4    94%
+storeroom/recovery.py                                                                 28      2    93%
+storeroom/stage.py                                                                    42      2    95%
+storeroom/ui.py                                                                       96      4    96%
+storeroom/urls.py                                                                      4      0   100%
+storeroom/versions.py                                                                129      6    95%
+storeroom/workers.py                                                                  57      1    98%
+------------------------------------------------------------------------------------------------------
+TOTAL                                                                               1714     77    96%

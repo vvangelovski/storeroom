@@ -28,6 +28,13 @@ class DocumentField(models.ForeignKey):
         kwargs.setdefault("related_name", "+")
         super().__init__(to, on_delete=on_delete, **kwargs)
 
+    def publish(self, instance, source, **kwargs):
+        """Publish through a tenant-checked existing relation."""
+        doc = getattr(instance, self.name)
+        if doc.tenant != getattr(instance, self.tenant_field):
+            raise ValidationError("Document outside tenant")
+        return doc.publish(source, **kwargs)
+
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()
         if self.tenant_field != "tenant":

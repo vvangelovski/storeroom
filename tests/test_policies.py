@@ -224,3 +224,19 @@ class Concurrency(TransactionTestCase):
         calls = []
         self.race(lambda _: workers.dispatch("shop", calls.append))
         self.assertEqual(len(calls), 1)
+
+    def test_retention_only_increases(self):
+        row = stored()
+        publish(row)
+        base = timezone.now() + timedelta(days=1)
+
+        def attempt(n):
+            try:
+                lifecycle.retain("shop", row.pk, base + timedelta(days=n))
+            except d.Conflict:
+                if n:
+                    raise
+
+        self.race(attempt)
+        row.refresh_from_db()
+        self.assertEqual(row.retain_until, base + timedelta(days=1))
