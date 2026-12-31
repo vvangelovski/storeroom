@@ -282,8 +282,11 @@ class Restore(TransactionTestCase):
             commit = connection.commit
 
             def lose_reply():
+                # A query after commit would start another PostgreSQL transaction
+                # before Django has restored autocommit. Lose only the reply.
+                publishing = Revision.objects.filter(number=2).exists()
                 commit()
-                if Revision.objects.filter(number=2).exists():
+                if publishing:
                     raise OperationalError("lost reply")
 
             with (
