@@ -13,6 +13,10 @@ nav:
   - Start here:
       - Standalone Python: standalone.md
       - Reopen a note: local-note.md
+      - Check a saved history: check-history.md
+      - Save two competing edits: competing-edits.md
+      - Check a restored backup: disaster-recovery.md
+      - Measure a local history: measure-history.md
       - Share identical bytes: deduplication.md
       - Reproduce an experiment: experiment.md
       - Trace a rainfall report: trace.md
@@ -53,6 +57,7 @@ nav:
       - Recovery: recovery.md
       - Upgrade and rollback: upgrade-0011.md
       - Qualification: qualification.md
+      - Check an interrupted trial: provider-rehearsal.md
       - Provider tutorials: providers.md
       - Continuous integration: ci.md
   - Release:

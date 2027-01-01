@@ -92,8 +92,20 @@ def _check(actual: ContentId, expected: ContentId) -> None:
         raise Unverified("Bundle content mismatch")
 
 
+def _file(root: Path, name: str) -> Path:
+    path = root / name
+    if root.is_symlink() or path.is_symlink() or (path.exists() and not path.is_file()):
+        raise Unverified("Unsafe bundle path")
+    return path
+
+
 def _load(root: Path, tenant: str, *, published: bool) -> Manifest:
-    path = root / ("published" if published else "draft")
+    path = _file(root, "published" if published else "draft")
+    if path.exists() and (
+        _file(root, "aborted").exists()
+        or _file(root, "draft" if published else "published").exists()
+    ):
+        raise Unverified("Conflicting bundle states")
     with path.open("rb") as source:
         header = source.read(64)
         raw = source.read(_MAX + 1)
@@ -116,7 +128,7 @@ def _verify(root: Path, manifest: Manifest) -> None:
     if not manifest.entries:
         raise ValueError("Empty bundle")
     for entry in manifest.entries:
-        with (root / entry.content.digest).open("rb") as source:
+        with _file(root, entry.content.digest).open("rb") as source:
             _check(ContentId.from_stream(source), entry.content)
 
 
@@ -169,7 +181,7 @@ class Draft:
             after = Manifest(self.tenant, (*before.entries, entry))
             if self.manifest != before:
                 raise Conflict("Draft changed")
-            target = self.root / content.digest
+            target = _file(self.root, content.digest)
             if target.exists():
                 with target.open("rb") as existing:
                     _check(ContentId.from_stream(existing), content)
@@ -214,7 +226,7 @@ class Snapshot:
     def read(self, name: str) -> bytes:
         for entry in self.manifest.entries:
             if entry.name == name:
-                data = (self.root / entry.content.digest).read_bytes()
+                data = _file(self.root, entry.content.digest).read_bytes()
                 _check(ContentId.from_bytes(data), entry.content)
                 return data
         raise LookupError("Unknown entry")
@@ -224,7 +236,7 @@ class Snapshot:
         if target.write(raw) != len(raw):
             raise OSError("Short write")
         for entry in self.manifest.entries:
-            with (self.root / entry.content.digest).open("rb") as source:
+            with _file(self.root, entry.content.digest).open("rb") as source:
                 _check(ContentId._copy(source, target), entry.content)
 
     @classmethod

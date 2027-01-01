@@ -60,6 +60,8 @@ def validate(env, expected):
     base = env.get("ACTIONS_ID_TOKEN_REQUEST_URL", "")
     if (
         not env.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "").strip()
+        or not base.isascii()
+        or not base.isprintable()
         or not re.fullmatch(
             r"https://[a-z0-9.-]+\.actions\.githubusercontent\.com/[^?#\s]+\?[^#\s]+",
             base,

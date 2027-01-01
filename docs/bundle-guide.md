@@ -41,6 +41,7 @@ Use [the cleanup steps](experiment.md#finish-safely) when done.
 | ValueError | Check the [name rules and format](bundles.md). Add at least one entry before publishing. |
 | LookupError | Check tenant, key, revision and entry spelling under the caller's access policy. |
 | Lost publication reply | Try Snapshot.open with the original receipt first. If publication never happened, resume and compare the manifest receipt before publishing again. |
+| Conflicting bundle states | Preserve every marker and payload. Do not retry abort or publish. [Check ownership and recovery steps](check-history.md#if-a-check-fails). |
 | Unverified or missing payload | Stop using the copy. Preserve the directory for inspection and import a known good export to a fresh path with the trusted receipt. Never regenerate a receipt from suspect files. |
 | Interrupted export or import | Discard partial output. Never publish an interrupted import as a draft. Repeat the full transfer to a fresh destination. |
 

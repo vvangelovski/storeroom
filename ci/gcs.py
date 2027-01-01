@@ -10,6 +10,7 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from ci import oidc
+from ci.sandbox import load_json as _load
 
 BUCKET = "storeroom-test-gcp2027abc"
 ACCOUNT = "storeroom-ci@storeroom-testing.iam.gserviceaccount.com"
@@ -25,16 +26,6 @@ EXPECTED = dict(
 
 def validate(env):
     return oidc.validate(env, EXPECTED)
-
-
-def _load(path):
-    def unique(pairs):
-        values = dict(pairs)
-        if len(values) != len(pairs):
-            raise ValueError("Ambiguous JSON fields")
-        return values
-
-    return json.loads(Path(path).read_bytes(), object_pairs_hook=unique)
 
 
 def credentials(env):
@@ -137,18 +128,26 @@ def probe(bucket, write):
         raise ValueError("Unknown generation")
     record["generation"] = gen
     print(json.dumps(record), flush=True)
-    versions = iter(bucket.list_blobs(versions=True))
-    item = next(versions)
-    if (
-        item.name != record["name"]
-        or blob.name != record["name"]
-        or type(item.generation) is not int
-        or item.generation != gen
-        or next(versions, None) is not None
-        or blob.download_as_bytes(if_generation_match=gen, raw_download=True)
-        != payload(prefix)
+
+    def confirm():
+        versions = iter(bucket.list_blobs(versions=True))
+        item = next(versions, None)
+        if (
+            item is None
+            or item.name != record["name"]
+            or blob.name != record["name"]
+            or type(item.generation) is not int
+            or item.generation != gen
+            or next(versions, None) is not None
+        ):
+            raise ValueError("Generation drift")
+
+    confirm()
+    if blob.download_as_bytes(if_generation_match=gen, raw_download=True) != payload(
+        prefix
     ):
-        raise ValueError("Generation drift")
+        raise ValueError("Readback mismatch")
+    confirm()
     print("readback verified")
 
 

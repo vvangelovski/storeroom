@@ -2,6 +2,8 @@
 
 Keep numbered copies of a file and recover an earlier version without losing the revisions that came after it.
 
+**0.1.0b2 beta candidate.** [Check compatibility and upgrade steps](changelog.md) before testing. Live cloud qualification is pending.
+
 * **I have bytes in Python.** [Publish, correct and restore a note](standalone.md) in memory with no runtime dependencies. The history lasts as long as you keep the returned value.
 * **I want to save a note on disk.** [Reopen it from Python](local-note.md) using local files and SQLite, then [share identical bytes](deduplication.md).
 * **I have an input and a result.** [Reproduce an experiment](experiment.md) with plain Python. See [bundle recovery](bundle-guide.md) and the [bundle API](bundles.md).
@@ -18,6 +20,11 @@ Keep numbered copies of a file and recover an earlier version without losing the
 
 | Task | Guide |
 | --- | --- |
+| Check a retry across two tenants | [Check a saved history](check-history.md) |
+| Resolve a stale edit | [Save two competing edits](competing-edits.md) |
+| Check a backup after an interruption | [Check a restored backup](disaster-recovery.md) |
+| Compare file counts and read costs | [Measure a local history](measure-history.md) |
+| Investigate an interrupted provider trial | [Compare receipts offline](provider-rehearsal.md) |
 | Check a build | [Test an installation](check-install.md) and [review release holds](readiness.md) |
 | Check a request or verify bytes | [Core API](core.md) |
 | Use fields, forms and async views | [Django integration](application.md) |

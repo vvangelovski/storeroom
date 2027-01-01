@@ -1,6 +1,23 @@
 # Changes and migration
 
-## 0.1.0b2 · local candidate
+## 0.1.0b2 · beta candidate
+
+Try the candidate with disposable data first. Use the [installation check](check-install.md) to verify a local build. PyPI publication is pending.
+
+| Area | What you can evaluate |
+| --- | --- |
+| Python and Django | Local revision history, private uploads, retries and recovery. Start with a private directory controlled by one application. |
+| S3 compatibility | Local MinIO exercises. They do not establish compatibility with a specific cloud account. |
+| AWS S3 and Google Cloud Storage | Experimental. Offline fixtures exercise identity, inventory and cleanup checks. Live qualification is pending. |
+| Azure, Hetzner Object Storage and R2 | Experimental. No live qualification for this candidate. |
+
+Keep a separate backup. The [recovery drills](disaster-recovery.md) cover interrupted processes. Power loss, sustained load and cloud recovery need separate verification.
+
+### What changed
+
+* Local stores reject unsafe links and conflicting bundle states. A revision load verifies each shared payload once within the tenant and transaction. A later load verifies it again.
+* Try [competing edits](competing-edits.md), [check a saved history](check-history.md) or [measure a workload](measure-history.md) before adopting a storage layout.
+* The [offline provider exercise](provider-rehearsal.md) covers interrupted uploads and unexpected inventory changes.
 
 * **Installation change.** The base distribution provides a standard-library revision API. Django users who relied on a transitive installation must request `django-storeroom[django]` or explicitly require Django >=5.2,<7. All existing integration extras still require Django. Import paths and the app label stay the same.
 * Since the original b1 snapshot, the Django adapter shares validation with the core. Non-string upload digests now raise ValueError consistently. A Boolean cannot serve as a byte count when checking a content receipt.

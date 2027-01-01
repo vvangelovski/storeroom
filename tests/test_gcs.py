@@ -71,8 +71,23 @@ class Federation(TestCase):
                 job["permissions"], {"contents": "read", "id-token": "write"}
             )
             self.assertEqual(job["environment"], "storeroom-" + kind)
-            for value in (*gcs.oidc.CONTEXT.values(), f"inputs.provider == '{kind}'"):
-                self.assertIn(value, job["if"])
+            self.assertEqual(
+                " ".join(job["if"].split()),
+                "github.repository == 'vvangelovski/storeroom' && "
+                "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && "
+                "github.workflow_ref == 'vvangelovski/storeroom/.github/workflows/providers.yml@refs/heads/main' && "
+                f"inputs.provider == '{kind}'",
+            )
+            checkout, setup = job["steps"][:2]
+            self.assertEqual(
+                checkout,
+                {
+                    "uses": "actions/checkout@v6",
+                    "with": {"persist-credentials": "false"},
+                },
+            )
+            self.assertEqual(setup["uses"], "actions/setup-python@v6")
+            self.assertEqual(job["timeout-minutes"], "10")
             for forbidden in (
                 "secrets.",
                 "upload-artifact",
@@ -157,6 +172,7 @@ class Federation(TestCase):
 
     def test_source(self):
         for url in (
+            ENV["ACTIONS_ID_TOKEN_REQUEST_URL"] + "\x7f",
             "http://test.actions.githubusercontent.com/r?x=1",
             "https://other.invalid/r?x=1",
             ENV["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&%61udience=other",
@@ -202,7 +218,7 @@ class Federation(TestCase):
         blob.download_as_bytes.return_value = gcs.payload(PREFIX)
         with patch("ci.gcs.uuid4", return_value=Mock(hex="a" * 32)):
             for mode in ("ok", "drift", "lost"):
-                bucket.list_blobs.side_effect = [[], [blob]]
+                bucket.list_blobs.side_effect = [[], [blob], [blob]]
                 if mode == "lost":
                     blob.upload_from_string.side_effect = TimeoutError()
                 if mode == "drift":
@@ -244,3 +260,36 @@ class Federation(TestCase):
             bad = dict(record, **{key: None})
             with self.assertRaises(ValueError):
                 gcs.verify(bad, PREFIX, [bad])
+
+    def test_replay_and_late_drift(self):
+        bucket = Mock()
+        bucket.name = gcs.BUCKET
+        blob = bucket.blob.return_value
+        blob.name = PREFIX + "/probe"
+        blob.generation = 7
+        blob.download_as_bytes.return_value = b"qualification " + PREFIX.encode()
+        with (
+            patch("ci.gcs.uuid4", return_value=Mock(hex="a" * 32)),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            bucket.list_blobs.side_effect = [[], [blob]]
+            blob.upload_from_string.side_effect = TimeoutError
+            with self.assertRaises(TimeoutError):
+                gcs.probe(bucket, True)
+            with self.assertRaises(ValueError):
+                gcs.probe(bucket, True)
+            blob.upload_from_string.assert_called_once_with(
+                b"qualification " + PREFIX.encode(),
+                if_generation_match=0,
+                retry=None,
+                checksum=None,
+            )
+            blob.upload_from_string.side_effect = None
+            bucket.list_blobs.side_effect = [[], [blob], [blob, blob]]
+            with self.assertRaises(ValueError):
+                gcs.probe(bucket, True)
+            blob.download_as_bytes.assert_called_once_with(
+                if_generation_match=7, raw_download=True
+            )
+            blob.delete.assert_not_called()
+            self.assertNotIn("readback verified", out.getvalue())
