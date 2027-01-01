@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.http import HttpResponse
 from django.test import override_settings
 
 
@@ -11,10 +12,28 @@ def target(request, name):
     return ("agreement", 0) if name == "proof.txt" else ("photo", 0)
 
 
+class InterruptFinish:
+    """Fail one finish on the server, leaving browser multipart bodies untouched."""
+
+    posts = []
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.method == "POST" and request.path == "/files/":
+            form = request.POST
+            step = (form.get("name"), form.get("part"), form.get("finish"))
+            self.posts.append(step)
+            if step == ("proof.txt", None, "1") and self.posts.count(step) == 1:
+                return HttpResponse(status=503)
+        return self.get_response(request)
+
+
 @override_settings(
     ROOT_URLCONF="storeroom.ui",
     ALLOWED_HOSTS=["localhost", "127.0.0.1"],
-    MIDDLEWARE=["tests.test_downloads.Session"],
+    MIDDLEWARE=["tests.test_downloads.Session", "ci.browser.InterruptFinish"],
     STOREROOM_TENANT="tests.test_downloads.tenant",
     STOREROOM_CAN_DOWNLOAD="tests.test_downloads.allowed",
     STOREROOM_CAN_RESTORE=lambda *_: True,
@@ -54,18 +73,7 @@ class Desk(StaticLiveServerTestCase):
                 dict(name=name, mimeType="text/plain", buffer=b"proof")
                 for name in ("proof.txt", "photo.txt")
             ]
-            count = 0
-
-            def interrupt(route):
-                nonlocal count
-                if route.request.method == "POST":
-                    count += 1
-                    if count == 3:
-                        route.fulfill(status=503, body="")
-                        return
-                route.continue_()
-
-            page.route("**/files/", interrupt)
+            InterruptFinish.posts.clear()
             picker = page.get_by_label("Choose files")
             picker.set_input_files(files)
             button = page.get_by_role("button", name="Upload or resume")
@@ -77,7 +85,19 @@ class Desk(StaticLiveServerTestCase):
             picker.set_input_files(files[:1])
             button.click()
             expect(results.locator("li").last).to_contain_text("Revision 1")
-            self.assertEqual(count, 8)
+            self.assertEqual(
+                InterruptFinish.posts,
+                [
+                    ("proof.txt", None, None),
+                    ("proof.txt", "0", None),
+                    ("proof.txt", None, "1"),
+                    ("photo.txt", None, None),
+                    ("photo.txt", "0", None),
+                    ("photo.txt", None, "1"),
+                    ("proof.txt", None, None),
+                    ("proof.txt", None, "1"),
+                ],
+            )
             page.goto(f"{self.live_server_url}/history/{doc.pk}/")
             audit(page)
             with page.expect_navigation():
