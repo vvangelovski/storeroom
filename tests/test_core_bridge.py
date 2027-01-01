@@ -57,6 +57,7 @@ assert not settings.configured and 'storeroom.models' not in sys.modules
             ("request", "x" * 129, "identifier"),
             ("expected", True, "upload metadata"),
             ("size", -1, "upload metadata"),
+            ("digest", None, "upload metadata"),
             ("digest", "F" * 64, "upload metadata"),
             ("filename", "..", "revision metadata"),
             ("filename", "a/b", "revision metadata"),

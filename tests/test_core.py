@@ -6,6 +6,7 @@ import tomllib
 import unittest
 from dataclasses import replace
 from fnmatch import fnmatchcase
+from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
@@ -45,6 +46,9 @@ class Values(unittest.TestCase):
 
     def test_integrity(self) -> None:
         digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        self.assertFalse(
+            core.matches_content(b"x", size=True, digest=sha256(b"x").hexdigest())
+        )
         self.assertTrue(core.matches_content(b"abc", size=3, digest=digest))
         self.assertFalse(core.matches_content(b"abc", size=4, digest=digest))
         self.assertFalse(core.matches_content(b"ABC", size=3, digest=digest))
@@ -82,11 +86,10 @@ class Isolation(unittest.TestCase):
     def test_selected_package(self) -> None:
         root = Path(__file__).resolve().parents[1]
         cfg = tomllib.loads((root / "pyproject.toml").read_text())
-        self.assertEqual(cfg["project"]["dependencies"], ["Django>=5.2,<7"])
-        self.assertEqual(
-            cfg["project"]["optional-dependencies"]["django"],
-            cfg["project"]["dependencies"],
-        )
+        self.assertEqual(cfg["project"]["dependencies"], [])
+        extras = cfg["project"]["optional-dependencies"]
+        for name in ("django", "s3", "azure", "gcs", "rest", "attachments"):
+            self.assertIn("Django>=5.2,<7", extras[name])
         patterns = cfg["tool"]["setuptools"]["packages"]["find"]["include"]
         with TemporaryDirectory() as folder:
             for file in (root / "storeroom").rglob("*.py"):

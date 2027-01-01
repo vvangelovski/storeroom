@@ -2,7 +2,7 @@
 
 Run `python -m examples.contracts` from the checkout after installing the
 package. It creates a temporary database and two private media directories.
-The [example](../examples/contracts/__main__.py) signs an agreement, corrects
+The [example](https://github.com/vvangelovski/storeroom/blob/main/examples/contracts/__main__.py) signs an agreement, corrects
 it, attaches evidence, restores a missing primary and delivers three events.
 The final JSON should include two revisions, one attachment, three deliveries
 and a true restored flag. The demo deletes one synthetic file in its temporary

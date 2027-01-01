@@ -61,6 +61,60 @@ class Native(TransactionTestCase):
             )
             self.assertTrue(report["primary"]["version"])
 
+    def test_two_versioned_sandboxes(self):
+        from uuid import uuid4
+
+        from django.core.files.storage import storages
+
+        from ci.provider import interrupt
+        from ci.sandbox import cleanup, peer_receipt
+        from experiments.beta.qualify import qualify
+        from storeroom import versions
+
+        buckets = {"default": "storeroom-test", "backup": "storeroom-other"}
+        self.client.create_bucket(Bucket=buckets["backup"])
+        self.client.put_bucket_versioning(
+            Bucket=buckets["backup"], VersioningConfiguration={"Status": "Enabled"}
+        )
+        aliases = {
+            alias: {
+                "BACKEND": "storages.backends.s3.S3Storage",
+                "OPTIONS": dict(
+                    bucket_name=bucket,
+                    region_name="us-east-1",
+                    location="storeroom-trial/" + uuid4().hex,
+                ),
+            }
+            for alias, bucket in buckets.items()
+        }
+        with self.settings(
+            STORAGES=aliases,
+            STOREROOM_PROVIDERS={"default": versions.S3, "backup": versions.Compatible},
+        ):
+            report = qualify(
+                "default",
+                "backup",
+                expected={
+                    "latest",
+                    "read",
+                    "range_read",
+                    "presign",
+                    "protect",
+                    "retention",
+                },
+                write=True,
+            )
+            interrupt(storages["default"].connection.meta.client, report["tenant"])
+            other = peer_receipt(report)
+            for receipt in [report["primary"], other]:
+                alias = receipt["storage"]
+                cleanup(
+                    self.client,
+                    buckets[alias],
+                    aliases[alias]["OPTIONS"]["location"],
+                    receipt,
+                )
+
     def test_compatible(self):
         from storeroom import versions
 

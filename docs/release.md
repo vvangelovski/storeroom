@@ -1,5 +1,7 @@
 # M20–M45 development release
 
+> Historical release notes. See [current installation and migration](changelog.md).
+
 Version 0.1.0.dev2 is a local alpha candidate. The only required runtime
 dependency is Django. Install S3 or attachment extras only for those integrations.
 
@@ -42,4 +44,4 @@ and cannot restore an interrupted client session.
 - Before making AWS support claims, repeat the [transfer checks](transfers.md)
   and [recovery drill](maintenance.md) on a dedicated versioned test bucket.
   Keep irreversible lock trials out of production. Archive results separately
-  from [local measurements](../experiments/m40/README.md).
+  from [local measurements](https://github.com/vvangelovski/storeroom/blob/main/experiments/m40/README.md).

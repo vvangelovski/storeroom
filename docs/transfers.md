@@ -11,8 +11,8 @@ types to STOREROOM_DOWNLOAD_TYPES to opt into other response types.
 
 ## Direct upload experiment
 
-Run sh servers.sh with Podman and the [server dependencies](../README.md#tests).
-[Transfer tests](../tests/test_transfer.py) use a disposable versioned RustFS
+Run sh servers.sh with Podman and the [server dependencies](https://github.com/vvangelovski/storeroom/blob/main/README.md#tests).
+[Transfer tests](https://github.com/vvangelovski/storeroom/blob/main/tests/test_transfer.py) use a disposable versioned RustFS
 bucket, PostgreSQL 16 and django-storages 1.14.6. The client sends a single
 PUT to a signed URL. A wrong digest fails adoption. A correct upload can be
 selected by version even after another PUT changes the current version.

@@ -1,5 +1,7 @@
 # 0.1.0a1 candidate and compatibility contract
 
+> Historical release notes. See [current installation and migration](changelog.md).
+
 This is a local prerelease candidate. It has no automatic publication step.
 Python 3.12+ and Django 5.2 through 6.x are the target range. Django is
 the only required package. The s3 and attachments extras are independent.
@@ -52,12 +54,12 @@ write. Never infer an absent object from a timeout.
 
 | Milestones | Evidence |
 |---|---|
-| M46–M48 | [SQL profile, memory and latency](../experiments/m70/README.md) |
+| M46–M48 | [SQL profile, memory and latency](https://github.com/vvangelovski/storeroom/blob/main/experiments/m70/README.md) |
 | M49–M50 | [Multipart adapter](production.md), Moto results, disposable PostgreSQL runner. Live qualification pending. |
 | M51–M55 | [Fields, forms, admin, async access and imports](application.md) |
 | M56–M60 | [Pinned reuse, placement, quotas and provider migration](production.md) |
-| M61–M65 | Transactional events, worker leases, quarantine, repair and [fault tests](../tests/test_policies.py) |
-| M66–M69 | API contract, tenant dashboard, [comparisons](../experiments/m70/README.md), [contract app](../examples/contracts/__main__.py) |
+| M61–M65 | Transactional events, worker leases, quarantine, repair and [fault tests](https://github.com/vvangelovski/storeroom/blob/main/tests/test_policies.py) |
+| M66–M69 | API contract, tenant dashboard, [comparisons](https://github.com/vvangelovski/storeroom/blob/main/experiments/m70/README.md), [contract app](https://github.com/vvangelovski/storeroom/blob/main/examples/contracts/__main__.py) |
 | M70 | Local distribution and installation checks. Server and release gates below remain open. |
 
 ## Release checklist

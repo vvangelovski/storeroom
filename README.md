@@ -2,13 +2,13 @@
 
 # Storeroom
 
-Versioned documents and recoverable uploads for Django applications.
+Versioned documents in Python, with optional durable uploads for Django.
 
-[Standalone Python core and Django bridge](docs/core.md) · Pure revision values work without configured settings. Django remains a required installation dependency.
+[Start with a note in Python](docs/standalone.md) · [Save a note on disk](docs/local-note.md) · [Core API](docs/core.md) · [Documentation](docs/index.md)
 
-**0.1.0b1 · M95 local candidate** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+**0.1.0b2 · local candidate** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
 
-[Browser uploads, history, provider migration and qualification](docs/beta.md) · [Open release gates](docs/candidate.md)
+[Browser uploads, history, provider migration and qualification](docs/beta.md) · [Changes, migration and release gates](docs/changelog.md)
 
 [Run the getting-started tutorial](docs/getting-started.md) · [Operations and integration guide](docs/operations.md)
 
@@ -59,7 +59,7 @@ not cache responses upstream. The lower-level Python API still trusts its caller
 
 Before reopening restored SQL, follow the [independent hold reconciliation procedure](docs/recovery.md#reopen-a-restored-database-safely). Review [upgrade and rollback](docs/beta.md#upgrade-and-rollback) before changing versions.
 
-Install from a checkout with `python -m pip install .`, add `"storeroom"` to INSTALLED_APPS and run `python manage.py migrate`. Use a private default storage. In a disposable Django shell:
+Install from a checkout with `python -m pip install '.[django]'`, add `"storeroom"` to INSTALLED_APPS and run `python manage.py migrate`. Use a private default storage. In a disposable Django shell:
 
 ```python
 from hashlib import sha256

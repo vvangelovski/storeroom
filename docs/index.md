@@ -1,0 +1,28 @@
+# Storeroom
+
+Keep numbered copies of a file and recover an earlier version without losing the revisions that came after it.
+
+* **I have bytes in Python.** [Publish, correct and restore a note](standalone.md) in memory with no runtime dependencies. The history lasts as long as you keep the returned value.
+* **I want to save a note on disk.** [Reopen it from Python](local-note.md) using local files and SQLite, then [share identical bytes](deduplication.md).
+* **I have an input and a result.** [Reproduce an experiment](experiment.md) with plain Python. See [bundle recovery](bundle-guide.md) and the [bundle API](bundles.md).
+* **I need to explain a result.** [Trace a rainfall report](trace.md), [restrict access](trace-guide.md) or check the [lineage API](lineage.md).
+* **I collect small records.** [Build a weather collection](collection.md), [check an import](collection-guide.md) or consult the [collection API](collections.md).
+* **I need a second copy.** [Restore a replica](restore-replica.md), [review retained copies](replica-guide.md) or see the [replica API](replicas.md).
+* **I want to practice recovery.** [Interrupt a rainfall update](drill.md), [check the results](drill-guide.md) or see the [drill API](faults.md).
+* **I want to query a dataset.** [Filter a weather index](query.md) with optional DuckDB, [verify it](query-guide.md) or see the [analytics API](analytics.md).
+* **I edit notes offline.** [Resume a journal edit](browser-notes.md) in Python and try the optional keyboard exercise. See [retry help](note-retry.md) and the [transfer API](note-api.md).
+* **I need durable uploads.** [Create a Django application](getting-started.md) with a database and private file storage. Try retries and a legal hold in a temporary directory.
+* **I already run Storeroom.** [Review the dependency change](changelog.md) before upgrading. For an interrupted upload, [preview the recorded state](recovery.md) before attempting another write.
+
+## Where to look next
+
+| Task | Guide |
+| --- | --- |
+| Check a build | [Test an installation](check-install.md) and [review release holds](readiness.md) |
+| Check a request or verify bytes | [Core API](core.md) |
+| Use fields, forms and async views | [Django integration](application.md) |
+| Choose single, staged or direct transfer | [Transfers](transfers.md) and [production controls](production.md) |
+| Inspect damaged storage or promote a copy | [Maintenance](maintenance.md) and [operations](operations.md) |
+| Rehearse a database change | [Migration 0011](upgrade-0011.md) and [test boundaries](qualification.md) |
+
+This is the local 0.1.0b2 candidate. Install from the checkout. Examples use synthetic content. Tenant labels alone grant no access.

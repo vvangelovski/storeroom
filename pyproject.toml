@@ -4,10 +4,10 @@ build-backend="setuptools.build_meta"
 
 [project]
 name="django-storeroom"
-version="0.1.0b1"
-description="Versioned documents and recoverable uploads for Django"
+version="0.1.0b2"
+description="Python revision histories and optional recoverable Django uploads"
 requires-python=">=3.12"
-dependencies=["Django>=5.2,<7"]
+dependencies=[]
 readme="README.md"
 license="MIT"
 license-files=["LICENSE"]
@@ -17,12 +17,13 @@ Repository="https://github.com/vvangelovski/storeroom"
 Issues="https://github.com/vvangelovski/storeroom/issues"
 
 [project.optional-dependencies]
+analytics=["duckdb==2.0.1"]
 django=["Django>=5.2,<7"]
-s3=["django-storages[s3]>=1.14.6"]
-azure=["django-storages[azure]>=1.14.6"]
-gcs=["django-storages[google]>=1.14.6"]
-rest=["djangorestframework>=3.16"]
-attachments=["django-attachments-framework==0.1.0"]
+s3=["Django>=5.2,<7","django-storages[s3]>=1.14.6"]
+azure=["Django>=5.2,<7","django-storages[azure]>=1.14.6"]
+gcs=["Django>=5.2,<7","django-storages[google]>=1.14.6"]
+rest=["Django>=5.2,<7","djangorestframework>=3.16"]
+attachments=["Django>=5.2,<7","django-attachments-framework==0.1.0"]
 
 [tool.setuptools.packages.find]
 include=["storeroom*"]

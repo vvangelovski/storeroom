@@ -1,13 +1,13 @@
 """Framework-free revision values and checks. Callers own access and persistence."""
 
 from dataclasses import dataclass, field
-from hashlib import sha256
 
 from .. import evidence as evidence
 from ..outbox import publication_key as publication_key
 from ._validation import identifiers
 from ._validation import matches_content as matches_content
 from ._validation import validate_upload as validate_upload
+from .content import ContentId
 
 __all__ = [
     "Conflict",
@@ -80,9 +80,8 @@ class Document:
     def _append(
         self, data: bytes, request: str, expected: int, source: int | None
     ) -> tuple["Document", int]:
-        if type(data) is not bytes:
-            raise TypeError("Expected immutable bytes")
-        row = _Revision(request, source, len(data), sha256(data).hexdigest(), data)
+        identity = ContentId.from_bytes(data)
+        row = _Revision(request, source, identity.size, identity.digest, data)
         validate_upload(
             tenant=self.tenant,
             key=self.key,
