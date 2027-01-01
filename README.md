@@ -2,13 +2,31 @@
 
 # Storeroom
 
+[![PyPI version](https://img.shields.io/pypi/v/django-storeroom.svg?include_prereleases)](https://pypi.org/project/django-storeroom/) [![Read the Docs](https://readthedocs.org/projects/storeroom/badge/?version=latest)](https://storeroom.readthedocs.io/en/latest/)
+
 Versioned documents in Python, with optional durable uploads for Django.
 
-**0.1.0b2 beta candidate.** [Check compatibility and upgrade steps](docs/changelog.md) before testing. Live cloud qualification is pending.
+## Install the public beta
 
-[Start with a note in Python](docs/standalone.md) · [Save a note on disk](docs/local-note.md) · [Core API](docs/core.md) · [Documentation](docs/index.md)
+Use Python 3.12 or newer in a fresh virtual environment. Choose one command.
 
-**0.1.0b2 · local candidate** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
+**Standalone Python** has no runtime dependencies.
+
+```sh
+python -m pip install django-storeroom==0.1.0b2
+```
+
+**Django 5.2 or 6.x** adds recoverable uploads to your application.
+
+```sh
+python -m pip install "django-storeroom[django]==0.1.0b2"
+```
+
+Start with disposable data. Live cloud qualification is pending. See the [upgrade guide](docs/changelog.md) and [GitHub release](https://github.com/vvangelovski/storeroom/releases/tag/v0.1.0b2).
+
+## Get started
+
+[Start with a note in Python](docs/standalone.md) · [Save a note on disk](docs/local-note.md) · [Core API](docs/core.md) · [Full documentation](https://storeroom.readthedocs.io/en/latest/)
 
 [Browser uploads, history, provider migration and qualification](docs/beta.md) · [Changes, migration and release gates](docs/changelog.md)
 
@@ -61,7 +79,7 @@ not cache responses upstream. The lower-level Python API still trusts its caller
 
 Before reopening restored SQL, follow the [independent hold reconciliation procedure](docs/recovery.md#reopen-a-restored-database-safely). Review [upgrade and rollback](docs/beta.md#upgrade-and-rollback) before changing versions.
 
-Install from a checkout with `python -m pip install '.[django]'`, add `"storeroom"` to INSTALLED_APPS and run `python manage.py migrate`. Use a private default storage. In a disposable Django shell:
+After installing the Django extra, add `"storeroom"` to INSTALLED_APPS and run `python manage.py migrate`. Use a private default storage. In a disposable Django shell:
 
 ```python
 from hashlib import sha256
@@ -98,7 +116,7 @@ Pin the revision number with the tenant and key for later reads. The next writer
 - Reserve and write in autocommit outside ATOMIC_REQUESTS. After an uncertain write, retry finalize on the same token. It checks the stored bytes and authorization again. A missing or changed object raises Unverified. Storage failures may propagate. Never blindly retry writes. Once the writer has stopped, cancel an unusable intent with documents.cancel(tenant, token) and reserve a new request.
 - Finalize may join the business transaction. Only its outer commit publishes the revision. Recheck business prerequisites in authorize, including whether the operation is still wanted. Returning anything except True denies publication. Cancelled and superseded pending uploads cannot publish.
 - Reads verify SHA-256 and length in 64 KiB chunks before exposing a temporary snapshot. Data above 1 MiB spills to disk. Allow temporary capacity and account for backend buffering. A digest checks against database metadata. It cannot prevent tampering or recover deleted bytes.
-- Choose a stable storage alias with storage= on reserve. For S3 install `.[s3]`. Use private, exclusive keys. Returned storage renames are recorded if acknowledged. A crash before a rename is recorded can orphan an object. Cancellation and stale writes leave bytes for manual review. Withdrawal respects holds and retention dates. Physical purge remains manual. See [version recovery](docs/operations.md).
+- Choose a stable storage alias with storage= on reserve. For S3 install `django-storeroom[s3]==0.1.0b2`. Use private, exclusive keys. Returned storage renames are recorded if acknowledged. A crash before a rename is recorded can orphan an object. Cancellation and stale writes leave bytes for manual review. Withdrawal respects holds and retention dates. Physical purge remains manual. See [version recovery](docs/operations.md).
 - Optional `.[attachments]` supports documents.import_attachment(tenant, token, attachment) instead of write. It copies an authorized completed source to independent storage. Finalize separately.
 
 ## Tests

@@ -1,5 +1,7 @@
 # Check a local installation
 
+For the [published beta](index.md#install-the-public-beta), use PyPI. This exercise checks a source checkout. Its release message applies only to that local build.
+
 Before trusting a fresh install with a field journal, try a correction,
 a delayed retry and a restore in a disposable store. Start with
 [one packing list](local-note.md) if revision numbers are new to you.

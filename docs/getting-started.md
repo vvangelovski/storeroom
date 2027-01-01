@@ -1,13 +1,18 @@
 # Your first signed revision
 
-Start from the checkout root with Python 3.12 or newer. Use a new environment
+Start with Python 3.12 or newer. Use a new environment
 for this exercise. These commands create temporary media and an in-memory SQLite database.
 
 ```sh
 python -m venv .venv-django
 . .venv-django/bin/activate
-python -m pip install '.[django]'
+python -m pip install "django-storeroom[django]==0.1.0b2"
 python -m pip check
+```
+
+If you have the [release source](https://github.com/vvangelovski/storeroom/tree/v0.1.0b2), run the automated example from its root. Otherwise skip this command and follow the Python steps below.
+
+```sh
 python -I ci/tutorial.py
 ```
 
