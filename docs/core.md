@@ -1,16 +1,8 @@
-# Using the Python core in the M95 bridge
+# Python API
 
-The same django-storeroom distribution provides storeroom.core and the
-existing Django application. Install from this checkout with
-`python -m pip install .` or `python -m pip install '.[django]'`.
-Both declare Django >=5.2,<7. The extra is additive and lets applications
-record their Django requirement now. Existing extras and Python >=3.12
-are unchanged. There is one namespace and one release cycle.
-
-The core imports only standard library code and the package's pure helpers.
-Use it without configuring settings, starting Django or opening storage.
-A normal installation still installs Django. No dependency removal is
-scheduled by this bridge.
+Install with `python -m pip install .` from the checkout. The core uses only the
+standard library. For local files see [the repository API](repository.md). For Django uploads use [the Django extra](getting-started.md).
+Existing Django users should [update their dependency lock](changelog.md).
 
 ## Small standalone example
 
@@ -18,6 +10,7 @@ A Fuzzweave caller can keep a synthetic input, a minimized case and a
 restored copy in memory. Treat the bytes as data. The example runs from
 the repository root with `python -m doctest docs/core.md`.
 
+```pycon
 >>> from storeroom.core import Document, Conflict
 >>> start = Document("lab", "Fuzzweave/case-7")
 >>> first, number = start.publish(b"AA", request="seed", expected=0)
@@ -33,6 +26,8 @@ the repository root with `python -m doctest docs/core.md`.
 ... except Conflict:
 ...     print("request changed")
 request changed
+
+```
 
 Keep the returned document. Each append produces a new immutable history.
 A retry returns the prior number and keeps the supplied history unchanged.
@@ -70,8 +65,8 @@ For persistent Django documents continue using [the application API](application
 Import core.Document explicitly to distinguish it from storeroom.models.Document.
 Use core.Conflict and core.Unverified for the value API. Existing Django
 exceptions remain at storeroom.documents. The app name, label, migration
-paths, field classes, public Django call signatures and mandatory dependency
-remain in place. No database or object conversion is required.
+paths, field classes and public Django call signatures
+remain in place. Switching dependency declarations does not change stored data.
 
 ## Rollout and rollback
 
@@ -83,8 +78,7 @@ remain in place. No database or object conversion is required.
    Never substitute value histories for SQL transactions or recovery records.
 3. Before release inspect wheel and source contents, including the existing
    MANIFEST.in experiment inclusion, and verify plain, django and legacy
-   extras against supported Python and Django versions. Any future removal
-   of mandatory Django needs separate approval and advance compatibility notice.
+   extras against supported Python and Django versions.
 4. To roll back, first remove calls to new APIs, return manifests and locks to
    the prior requirements and restore the previous application build. Older
    builds may lack the django extra. Keep the current database schema and

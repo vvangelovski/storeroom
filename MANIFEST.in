@@ -1,5 +1,6 @@
 include icon.svg servers.sh
-recursive-include docs *.md
+include mkdocs.yml .readthedocs.yaml
+recursive-include docs *.md requirements.txt
 recursive-include examples *.py
 recursive-include ci *.py *.mjs
 recursive-include tests *.py

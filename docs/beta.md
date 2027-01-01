@@ -1,5 +1,7 @@
 # Operate the 0.1.0b1 candidate
 
+> Historical release notes. See [current installation and migration](changelog.md).
+
 Start with the [executable tutorial](getting-started.md). The [alpha public interface](alpha.md) remains available. Django is the sole required runtime dependency. Extras and experimental interfaces below are opt-in. The local candidate has open qualification gates.
 
 ## Upgrade and rollback
@@ -30,7 +32,7 @@ Keep old stage mappings until all parts are collected. Collection schedules disc
 
 ## Enable the browser screens
 
-Use Django templates with APP_DIRS, staticfiles, authenticated sessions, CSRF middleware, a private media store and HTTPS. Collect static files and mount `path("desk/", include("storeroom.ui"))`. Configure [tenant and read policies](../README.md) plus two host callables.
+Use Django templates with APP_DIRS, staticfiles, authenticated sessions, CSRF middleware, a private media store and HTTPS. Collect static files and mount `path("desk/", include("storeroom.ui"))`. Configure [tenant and read policies](https://github.com/vvangelovski/storeroom/blob/main/README.md) plus two host callables.
 
 * STOREROOM_FILE_TARGET(request, filename) returns a trusted (document key, expected head) tuple or None. Resolve an authorized job from server state. Keep its expected head stable for retries. Treat the filename as untrusted display metadata. Assign distinct targets to distinct files. A new job with the same name, hash, actor and expected head replays the same request for that document.
 * STOREROOM_CAN_RESTORE(request, revision) must return True explicitly. Check current permission to create a revision and restore that source. Read authorization is checked separately. Restoration appends a copy, preserving the original and its holds. Review retention and destination policy for the new copy.
@@ -84,7 +86,7 @@ The AWS harness `python -m experiments.m70.aws --owner OWNER --region REGION --b
 
 ## Reliability and gates
 
-Use `python -m examples.maintenance` and `python -m examples.procurement` from the checkout for synthetic workflows. Procurement treats the input as already signed. It provides no signature verification. Run Hypothesis with the optional test dependency installed. See [measurements and limitations](../experiments/beta/README.md).
+Use `python -m examples.maintenance` and `python -m examples.procurement` from the checkout for synthetic workflows. Procurement treats the input as already signed. It provides no signature verification. Run Hypothesis with the optional test dependency installed. See [measurements and limitations](https://github.com/vvangelovski/storeroom/blob/main/experiments/beta/README.md).
 
 The endurance harness is **prepared only**. Never schedule automatically. After Fuzzweave has finished and an operator has authorized a separate run, review experiments/beta/endurance.py. Both --after-fuzzweave and --allow-24h are required. It uses disposable local SQLite, one 4 KiB revision per minute, a 512 MiB address space cap, 1,800 CPU seconds and a 128 MiB storage guard. Capture stdout and monitor externally. Stop on drift or resource pressure. It cannot certify cloud leaks or high-load stability.
 

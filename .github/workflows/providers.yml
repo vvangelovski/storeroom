@@ -6,16 +6,23 @@ on:
         type: choice
         description: Dedicated Storeroom sandbox
         required: true
-        options: [aws, r2, azure, gcs]
+        options: [aws, hetzner, r2, azure, gcs]
+      approval:
+        type: string
+        description: Enter inspect/provider/bucket or write/provider/bucket after sandbox review
+        required: true
       write:
         type: boolean
-        description: Write synthetic data and leave the inventory for cleanup
+        description: Run synthetic writes and exact-version cleanup on AWS or Hetzner, manual cleanup elsewhere
         default: false
 permissions:
   contents: read
 jobs:
   probe:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'vvangelovski/storeroom' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
+      contains(fromJSON('["hetzner","azure","r2"]'), inputs.provider)
     environment: storeroom-${{ inputs.provider }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -26,18 +33,114 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - run: python -m pip install '.[s3,azure,gcs]'
+      - run: python -m pip install '.[s3,azure]'
       - run: python -m ci.provider
         env:
+          APPROVE: ${{ inputs.approval }}
+          TRIAL_ENDPOINT: ${{ vars.TRIAL_ENDPOINT }}
+          SCOPE_REVIEW: ${{ vars.SCOPE_REVIEW }}
+          AWS_EC2_METADATA_DISABLED: 'true'
           PROVIDER: ${{ inputs.provider }}
           WRITE: ${{ inputs.write }}
           TRIAL_BUCKET: ${{ vars.TRIAL_BUCKET }}
           TRIAL_REGION: ${{ vars.TRIAL_REGION }}
           TRIAL_OWNER: ${{ vars.TRIAL_OWNER }}
-          TRIAL_ACCESS_KEY: ${{ secrets.TRIAL_ACCESS_KEY }}
-          TRIAL_SECRET_KEY: ${{ secrets.TRIAL_SECRET_KEY }}
-          TRIAL_TOKEN: ${{ secrets.TRIAL_TOKEN }}
+          TRIAL_ACCESS_KEY: ${{ inputs.provider != 'azure' && secrets.TRIAL_ACCESS_KEY || '' }}
+          TRIAL_SECRET_KEY: ${{ inputs.provider != 'azure' && secrets.TRIAL_SECRET_KEY || '' }}
+          TRIAL_TOKEN: ${{ inputs.provider != 'azure' && secrets.TRIAL_TOKEN || '' }}
           R2_ACCOUNT: ${{ vars.R2_ACCOUNT }}
           AZURE_ACCOUNT: ${{ vars.AZURE_ACCOUNT }}
-          AZURE_SAS: ${{ secrets.AZURE_SAS }}
-          GCS_JSON: ${{ secrets.GCS_JSON }}
+          AZURE_SAS: ${{ inputs.provider == 'azure' && secrets.AZURE_SAS || '' }}
+  gcs:
+    if: >-
+      github.repository == 'vvangelovski/storeroom' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
+      github.workflow_ref == 'vvangelovski/storeroom/.github/workflows/providers.yml@refs/heads/main' &&
+      inputs.provider == 'gcs'
+    environment: storeroom-gcs
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APPROVE: ${{ inputs.approval }}
+      SCOPE_REVIEW: ${{ vars.SCOPE_REVIEW }}
+      PROVIDER: ${{ inputs.provider }}
+      WRITE: ${{ inputs.write }}
+      TRIAL_BUCKET: ${{ vars.TRIAL_BUCKET }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m ci.gcs validate
+      - run: python -m pip install --no-cache-dir google-cloud-storage==3.18.2
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          project_id: storeroom-testing
+          audience: https://iam.googleapis.com/${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          create_credentials_file: true
+          export_environment_variables: false
+          cleanup_credentials: true
+      - run: python -m ci.gcs probe
+        env:
+          ACTION_FILE: ${{ steps.auth.outputs.credentials_file_path }}
+  aws:
+    if: >-
+      github.repository == 'vvangelovski/storeroom' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
+      github.workflow_ref == 'vvangelovski/storeroom/.github/workflows/providers.yml@refs/heads/main' &&
+      inputs.provider == 'aws'
+    environment: storeroom-aws
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APPROVE: ${{ inputs.approval }}
+      SCOPE_REVIEW: ${{ vars.SCOPE_REVIEW }}
+      PROVIDER: ${{ inputs.provider }}
+      WRITE: ${{ inputs.write }}
+      TRIAL_BUCKET: ${{ vars.TRIAL_BUCKET }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      AWS_EC2_METADATA_DISABLED: 'true'
+      TRIAL_OWNER: ${{ vars.TRIAL_OWNER }}
+      TRIAL_REGION: ${{ vars.TRIAL_REGION }}
+      TRIAL_ENDPOINT: ${{ vars.TRIAL_ENDPOINT }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m ci.aws validate
+      - run: python -m pip install --no-cache-dir boto3==1.45.11 Django==5.2.20
+      - id: auth
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: ${{ vars.TRIAL_REGION }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: storeroom-${{ github.run_id }}-${{ github.run_attempt }}
+          role-duration-seconds: 900
+          allowed-account-ids: '512567336087'
+          audience: sts.amazonaws.com
+          unset-current-credentials: true
+          use-existing-credentials: false
+          translate-env-variables: false
+          output-env-credentials: false
+          output-credentials: true
+      - run: python -m ci.aws probe
+        env:
+          SESSION_KEY: ${{ steps.auth.outputs.aws-access-key-id }}
+          SESSION_SECRET: ${{ steps.auth.outputs.aws-secret-access-key }}
+          SESSION_TOKEN: ${{ steps.auth.outputs.aws-session-token }}

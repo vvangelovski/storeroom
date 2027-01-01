@@ -1,8 +1,20 @@
 # Your first signed revision
 
-From a checkout in a fresh Python 3.12 virtual environment, run
-`python -m pip install .` and `python -I ci/tutorial.py`. The runner executes
-these Python blocks in order with a temporary directory and SQLite.
+Start from the checkout root with Python 3.12 or newer. Use a new environment
+for this exercise. These commands create temporary media and an in-memory SQLite database.
+
+```sh
+python -m venv .venv-django
+. .venv-django/bin/activate
+python -m pip install '.[django]'
+python -m pip check
+python -I ci/tutorial.py
+```
+
+Look for `Verified two revisions and blocked withdrawal` after the verification records.
+The runner also checks resumable uploads. A zero exit means all assertions passed.
+To walk through the steps yourself, save the Python blocks below in order in one
+file and run it once. Each new process starts empty.
 
 ## Create an isolated application
 
@@ -116,3 +128,12 @@ files.cleanup()
 
 For an existing app add storeroom to INSTALLED_APPS, use private storage
 and migrate. See [recovery](recovery.md) and [operations](operations.md).
+
+## Troubleshooting
+
+If Django is missing, check the active interpreter and install the extra above.
+For missing tables run the setup block before reserving. If a retry conflicts,
+compare the request, content digest and expected head with the original operation.
+After an interrupted write, [inspect the token](recovery.md) before retrying.
+The example authorization is only for synthetic data. Enforce current membership
+and document permissions in your application.

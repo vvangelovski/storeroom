@@ -3,6 +3,8 @@
 import re
 from hashlib import sha256
 
+from .content import ContentId
+
 
 def identifiers(*values: str) -> None:
     for value in values:
@@ -30,13 +32,11 @@ def validate_upload(
 ) -> None:
     """Check a reservation without resolving storage or authorizing a request."""
     identifiers(tenant, key, request, storage)
-    if (
-        type(expected) is not int
-        or expected < 0
-        or type(size) is not int
-        or size < 0
-        or not re.fullmatch("[a-f0-9]{64}", digest)
-    ):
+    try:
+        ContentId(size, digest)
+    except ValueError as exc:
+        raise ValueError("Invalid upload metadata") from exc
+    if type(expected) is not int or expected < 0:
         raise ValueError("Invalid upload metadata")
     if (
         not isinstance(filename, str)
@@ -59,7 +59,7 @@ def validate_upload(
 def matches_digest(
     size: int, digest: str, actual_size: int, actual_digest: str
 ) -> bool:
-    return actual_size == size and actual_digest == digest
+    return type(size) is int and actual_size == size and actual_digest == digest
 
 
 def matches_content(data: bytes, *, size: int, digest: str) -> bool:

@@ -1,0 +1,63 @@
+site_name: Storeroom
+repo_url: https://github.com/vvangelovski/storeroom
+strict: true
+theme: readthedocs
+markdown_extensions:
+  - tables
+  - fenced_code
+validation:
+  links:
+    anchors: warn
+nav:
+  - Home: index.md
+  - Start here:
+      - Standalone Python: standalone.md
+      - Reopen a note: local-note.md
+      - Share identical bytes: deduplication.md
+      - Reproduce an experiment: experiment.md
+      - Trace a rainfall report: trace.md
+      - Build a collection: collection.md
+      - Restore a replica: restore-replica.md
+      - Rehearse a recovery: drill.md
+      - Check an installation: check-install.md
+      - Query a dataset: query.md
+      - Resume a journal edit: browser-notes.md
+      - Django application: getting-started.md
+  - Reference:
+      - Core API: core.md
+      - Local repository: repository.md
+      - Bundle API: bundles.md
+      - Lineage API: lineage.md
+      - Collection API: collections.md
+      - Local replicas: replicas.md
+      - Fault drill API: faults.md
+      - Local checks: check-reference.md
+      - Analytics API: analytics.md
+      - Note transfers: note-api.md
+      - Django API: application.md
+      - Transfers: transfers.md
+      - Production: production.md
+  - Operations:
+      - Build review and holds: readiness.md
+      - Storage: operations.md
+      - Local recovery and rollback: local-guide.md
+      - Repair shared bytes: blob-recovery.md
+      - Recover a bundle: bundle-guide.md
+      - Restrict trace access: trace-guide.md
+      - Check an import: collection-guide.md
+      - Review retained copies: replica-guide.md
+      - Investigate a failed drill: drill-guide.md
+      - Verify a Parquet index: query-guide.md
+      - Retry a draft: note-retry.md
+      - Maintenance: maintenance.md
+      - Recovery: recovery.md
+      - Upgrade and rollback: upgrade-0011.md
+      - Qualification: qualification.md
+      - Provider tutorials: providers.md
+      - Continuous integration: ci.md
+  - Release:
+      - Changes and migration: changelog.md
+      - Previous beta: beta.md
+      - Previous gates: candidate.md
+      - Development history: release.md
+      - Alpha: alpha.md
