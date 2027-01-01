@@ -240,3 +240,42 @@ class Concurrency(TransactionTestCase):
         self.race(attempt)
         row.refresh_from_db()
         self.assertEqual(row.retain_until, base + timedelta(days=1))
+
+
+@override_settings(STOREROOM_OUTBOX=True)
+class PublicationOrder(TransactionTestCase):
+    def test_event_failure(self):
+        row = stored()
+        create = Event.objects.create
+
+        def fail_after_insert(**kwargs):
+            create(**kwargs)
+            raise RuntimeError("event insert interrupted")
+
+        with (
+            patch.object(Event.objects, "create", side_effect=fail_after_insert),
+            self.assertRaisesRegex(RuntimeError, "event insert interrupted"),
+        ):
+            publish(row)
+        row.refresh_from_db()
+        self.assertEqual((row.document.head, row.state), (0, "stored"))
+        self.assertFalse(Revision.objects.exists())
+        self.assertFalse(Event.objects.exists())
+        result = publish(row)
+        self.assertEqual(publish(row), result)
+        self.assertEqual(Event.objects.get().revision, result)
+        self.assertEqual(Revision.objects.get().number, 1)
+
+    def test_competing_reservations(self):
+        first = stored()
+        second = reserve("other", data=b"new")
+        d.write("shop", second.pk, ContentFile(b"new"))
+        winner = publish(second)
+        with self.assertRaises(d.Conflict):
+            publish(first)
+        first.refresh_from_db()
+        self.assertEqual((first.document.head, first.state), (1, "stored"))
+        self.assertEqual(d.read_bytes("shop", "agreement", 1), b"new")
+        self.assertEqual(publish(second), winner)
+        self.assertEqual(Event.objects.get().revision, winner)
+        self.assertEqual(Revision.objects.get().upload_id, second.pk)

@@ -62,8 +62,8 @@ Django, boto3 and google-auth packages enable workflow and SDK checks.
 python -B -m unittest tests.test_aws_oidc tests.test_gcs
 ```
 
-Expect 14 tests and OK. Check the skip count before relying on coverage.
-The tests remove their temporary files. Continue with the Google
+Expect 20 tests and OK. Check the skip count before relying on coverage.
+The tests remove their temporary files. Try the [S3 comparison](provider-rehearsal.md) or the Google
 [cleanup rehearsal](#rehearse-offline) to practice comparing receipts.
 
 ### Protect the jobs
@@ -242,7 +242,8 @@ agree by construction. Never derive real inventory from the manifest.
    `inspect/gcs/storeroom-test-gcp2027abc` with writes off. Expect `inspect`
    after empty live and historical listing. Separate approval
    `write/gcs/storeroom-test-gcp2027abc` and explicit write opt-in repeat
-   that check before creation with generation match zero. Expect
+   that check before creation with generation match zero. The probe checks
+   the sole generation before and after the pinned download. Expect
    `readback verified` and a JSON receipt. Preserve original run identity,
    prefix and receipt. A lost reply can leave a null generation. Stop there.
 

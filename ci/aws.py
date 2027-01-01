@@ -77,6 +77,43 @@ def connect(env):
     return session.client("s3", endpoint_url=ENDPOINT, config=config)
 
 
+def check_version(version):
+    if (
+        not isinstance(version, str)
+        or not re.fullmatch(r"[a-zA-Z0-9._+/=-]{1,1024}", version)
+        or version == "null"
+    ):
+        raise ValueError("Missing version")
+
+
+def verify(record, prefix, inventory):
+    """Compare a trial receipt with an independently normalized inventory."""
+    key = record["key"]
+    version = record["version"]
+    check_version(version)
+    if not re.fullmatch(r"storeroom-trial/[0-9a-f]{32}", prefix) or not re.fullmatch(
+        prefix + "/storeroom/[0-9a-f]{32}", key
+    ):
+        raise ValueError("Unexpected trial")
+    data = ("qualification " + key).encode()
+    expected = dict(
+        bucket=BUCKET,
+        key=key,
+        version=version,
+        size=len(data),
+        sha256=sha256(data).hexdigest(),
+        status="pending-operator",
+    )
+    if (
+        record != expected
+        or type(record["size"]) is not int
+        or inventory != dict(owner=OWNER, versions=[expected], markers=[], uploads=[])
+        or type(inventory["versions"][0]["size"]) is not int
+    ):
+        raise ValueError("Stop and reconcile ownership")
+    return "pending-operator"
+
+
 def probe(client, env):
     write = validate(env)
     prefix = "storeroom-trial/" + uuid4().hex
@@ -116,12 +153,7 @@ def probe(client, env):
     client.meta.events.register("before-send.s3", guard)
     put = client.put_object(**args, Body=data, IfNoneMatch="*")
     version = put.get("VersionId")
-    if (
-        not isinstance(version, str)
-        or not re.fullmatch(r"[a-zA-Z0-9._+/=-]{1,1024}", version)
-        or version == "null"
-    ):
-        raise ValueError("Missing version")
+    check_version(version)
     record["version"] = version
     print(json.dumps(record), flush=True)
     etag = put["ETag"]
@@ -164,6 +196,10 @@ def probe(client, env):
 
 
 def main():
+    if sys.argv[1:2] == ["verify"]:
+        prefix, manifest, inventory = sys.argv[2:]
+        print(verify(sandbox.load_json(manifest), prefix, sandbox.load_json(inventory)))
+        return
     env = os.environ
     validate(env)
     if sys.argv[1:] == ["validate"] and not any(k in env for k in SESSION):

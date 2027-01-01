@@ -1,7 +1,19 @@
 """Release-only S3 controls. No SDK discovery or network at import time."""
 
+import json
 import re
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+
+
+def load_json(path):
+    def unique(pairs):
+        values = dict(pairs)
+        if len(values) != len(pairs):
+            raise ValueError("Ambiguous JSON fields")
+        return values
+
+    return json.loads(Path(path).read_bytes(), object_pairs_hook=unique)
 
 
 def gate(env):
@@ -51,8 +63,9 @@ def inventory(client, bucket, owner=None):
     if (
         versions.get("IsTruncated") is not False
         or uploads.get("IsTruncated") is not False
-        or versions.get("DeleteMarkers")
-        or uploads.get("Uploads")
+        or versions.get("DeleteMarkers", []) != []
+        or uploads.get("Uploads", []) != []
+        or not isinstance(versions.get("Versions", []), list)
     ):
         raise RuntimeError("Incomplete or unexpected inventory")
     return versions.get("Versions", [])

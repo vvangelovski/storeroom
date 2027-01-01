@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from . import Unverified
 from .content import ContentId
-from .repository import SchemaError
+from .repository import SchemaError, _check_database
 
 MAX_ITEMS = 512
 MAX_BYTES = 4 * 1024 * 1024
@@ -97,6 +97,7 @@ class Collection:
 
     @contextmanager
     def _open(self, write: bool = False) -> Iterator[sqlite3.Connection]:
+        _check_database(self.path)
         mode = "rw" if write else "ro"
         with (
             closing(

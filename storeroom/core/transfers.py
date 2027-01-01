@@ -11,7 +11,7 @@ from typing import Literal
 
 from . import Conflict, Unverified, matches_content, validate_upload
 from ._validation import identifiers
-from .repository import Repository
+from .repository import Repository, _check_database
 
 
 class QuotaExceeded(Exception):
@@ -93,6 +93,7 @@ class Transfers:
         self.quota = quota
         self.sessions = sessions
         self.clock = clock
+        _check_database(path)
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("""CREATE TABLE IF NOT EXISTS uploads(
             tenant TEXT, name TEXT, token TEXT, base INTEGER, size INTEGER,
@@ -120,6 +121,7 @@ class Transfers:
             raise ValueError("Invalid transfer operation")
         where = " WHERE tenant=? AND name=? AND token=?"
         intent = (upload.expected, upload.size, upload.digest)
+        _check_database(self.path)
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(

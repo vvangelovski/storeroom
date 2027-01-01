@@ -185,3 +185,101 @@ class Trial(TestCase):
             self.assertEqual(
                 last["version"], None if phase in {"write", "version"} else "version"
             )
+
+    def test_lost_reply_then_replay(self):
+        c = self.client(EMPTY, FULL)
+        c.put_object.side_effect = TimeoutError
+        with self.assertRaises(TimeoutError):
+            aws.probe(c, WRITE)
+        with self.assertRaises(RuntimeError):
+            aws.probe(c, WRITE)
+        c.put_object.assert_called_once()
+        c.delete_object.assert_not_called()
+        for method in (c.list_object_versions, c.list_multipart_uploads):
+            for call in method.call_args_list:
+                self.assertEqual(call.kwargs["ExpectedBucketOwner"], "512567336087")
+
+    def test_incomplete_listing(self):
+        for method, field in (
+            ("list_object_versions", "DeleteMarkers"),
+            ("list_multipart_uploads", "Uploads"),
+        ):
+            c = self.client(EMPTY, FULL, FULL, EMPTY)
+            getattr(c, method).side_effect = [
+                dict(EMPTY, **{field: None}),
+                FULL,
+                FULL,
+                EMPTY,
+            ]
+            with self.subTest(field=field), self.assertRaises(RuntimeError):
+                aws.probe(c, WRITE)
+            c.put_object.assert_not_called()
+
+    def test_wrong_delete_reply(self):
+        for reply in (
+            {},
+            {"VersionId": "other"},
+            {"VersionId": "version", "DeleteMarker": True},
+        ):
+            c = self.client(EMPTY, FULL, FULL, EMPTY)
+            c.delete_object.return_value = reply
+            with self.assertRaises(RuntimeError):
+                aws.probe(c, WRITE)
+            c.delete_object.assert_called_once()
+            self.assertNotIn("verified-clean", self.output.getvalue())
+
+
+class Source(TestCase):
+    def test_identity_source(self):
+        for query in ("x=1&Aud%69ence=", "x=1\x00", "x=1&audience=other"):
+            with self.subTest(query=query), self.assertRaises(ValueError):
+                aws.validate(
+                    dict(
+                        ENV,
+                        ACTIONS_ID_TOKEN_REQUEST_URL=ENV[
+                            "ACTIONS_ID_TOKEN_REQUEST_URL"
+                        ].split("?")[0]
+                        + "?"
+                        + query,
+                    )
+                )
+
+
+class Reconciliation(TestCase):
+    def test_inventory(self):
+        from hashlib import sha256
+
+        prefix = KEY.split("/storeroom/")[0]
+        row = dict(
+            bucket="storeroom-test-aws2027abc",
+            key=KEY,
+            version="v1",
+            size=len(DATA),
+            sha256=sha256(DATA).hexdigest(),
+            status="pending-operator",
+        )
+        snapshot = dict(owner="512567336087", versions=[row], markers=[], uploads=[])
+        self.assertEqual(aws.verify(row, prefix, snapshot), "pending-operator")
+        for change in (
+            dict(owner="unknown"),
+            dict(versions=[]),
+            dict(versions=[row, row]),
+            dict(versions=[dict(row, version="v2")]),
+            dict(markers=[KEY]),
+            dict(uploads=[KEY]),
+            dict(versions=[dict(row, size=float(len(DATA)))]),
+        ):
+            with self.assertRaises(ValueError):
+                aws.verify(row, prefix, snapshot | change)
+        for change in (
+            dict(version=None),
+            dict(version="null"),
+            dict(version=""),
+            dict(size=float(len(DATA))),
+            dict(sha256="wrong"),
+            dict(key=KEY.replace("a" * 32, "b" * 32)),
+            dict(bucket="unknown"),
+        ):
+            bad = row | change
+            with self.assertRaises(ValueError):
+                aws.verify(bad, prefix, dict(snapshot, versions=[bad]))

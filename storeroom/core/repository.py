@@ -30,6 +30,11 @@ class SchemaError(Exception):
     """Unexpected database identity or version."""
 
 
+def _check_database(path: Path) -> None:
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise SchemaError("Expected a private database file")
+
+
 _APP = 0x53544F52
 _SCHEMA = """CREATE TABLE revisions(
     tenant TEXT NOT NULL, name TEXT NOT NULL, number INTEGER NOT NULL CHECK(number>0),
@@ -115,10 +120,11 @@ class LocalRepository:
 
     @contextmanager
     def _transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
+        _check_database(self._index)
         if (
-            self._files.is_symlink()
+            self._root.is_symlink()
+            or self._files.is_symlink()
             or not self._files.is_dir()
-            or self._index.is_symlink()
         ):
             raise SchemaError("Expected private files directory and local index")
         with closing(
@@ -264,6 +270,9 @@ class LocalRepository:
         doc = Document(tenant, key)
         rows: list[_Revision] = []
         shared = _version(db) == 3
+        # Only schema 3 maps an identity to one file within this tenant.
+        # Recheck the mapping and bytes on each new transaction.
+        verified: dict[ContentId, bytes] = {}
         location = "NULL" if shared else "file"
         cursor = db.execute(
             f"""SELECT number,request,source,size,digest,{location} FROM revisions
@@ -271,14 +280,23 @@ class LocalRepository:
             (tenant, key),
         )
         for number, request, source, size, digest, name in cursor:
+            try:
+                identifiers(request)
+            except ValueError as exc:
+                raise Unverified("Invalid revision request") from exc
             if number != len(rows) + 1:
                 raise Unverified("Invalid revision sequence")
             if shared:
                 try:
-                    name = self._blob(db, tenant, ContentId(size, digest))
+                    identity = ContentId(size, digest)
+                    if identity not in verified:
+                        name = self._blob(db, tenant, identity)
+                        verified[identity] = self._read(name, size, digest)
+                    data = verified[identity]
                 except (ValueError, LookupError) as exc:
                     raise Unverified("Invalid blob reference") from exc
-            data = self._read(name, size, digest)
+            else:
+                data = self._read(name, size, digest)
             if source is not None and (
                 type(source) is not int
                 or not 1 <= source < number

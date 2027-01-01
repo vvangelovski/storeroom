@@ -4,6 +4,8 @@
 
 Versioned documents in Python, with optional durable uploads for Django.
 
+**0.1.0b2 beta candidate.** [Check compatibility and upgrade steps](docs/changelog.md) before testing. Live cloud qualification is pending.
+
 [Start with a note in Python](docs/standalone.md) · [Save a note on disk](docs/local-note.md) · [Core API](docs/core.md) · [Documentation](docs/index.md)
 
 **0.1.0b2 · local candidate** · Python 3.12+, Django 5.2 or 6.x. Works independently of the other Rooms. Uses Django Storage and optional django-storages for S3.
