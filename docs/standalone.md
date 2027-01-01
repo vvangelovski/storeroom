@@ -1,14 +1,14 @@
 # Keep a note in Python
 
-## 1. Install from the checkout
+## 1. Install from PyPI
 
-Start in the directory containing pyproject.toml with Python 3.12 or newer.
+Start with Python 3.12 or newer.
 Use a fresh virtual environment. On Windows activate with `.venv\Scripts\activate` in Command Prompt.
 
 ```sh
 python -m venv .venv
 . .venv/bin/activate
-python -m pip install .
+python -m pip install django-storeroom==0.1.0b2
 python -m pip check
 ```
 

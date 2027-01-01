@@ -1,6 +1,6 @@
 # Review a local build
 
-**Release held.** A passing [installation exercise](check-install.md)
+The [public beta](changelog.md) is available on PyPI. These checks apply to new local builds. A passing [installation exercise](check-install.md)
 covers a disposable journal. Keep the package digests and record the
 interpreter, operating system, checks, skips and unresolved risks beside
 them. The version alone cannot distinguish builds.

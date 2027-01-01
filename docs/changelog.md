@@ -1,8 +1,8 @@
 # Changes and migration
 
-## 0.1.0b2 · beta candidate
+## 0.1.0b2 · public beta
 
-Try the candidate with disposable data first. Use the [installation check](check-install.md) to verify a local build. PyPI publication is pending.
+[Install from PyPI](https://pypi.org/project/django-storeroom/0.1.0b2/) or review the [tagged source](https://github.com/vvangelovski/storeroom/releases/tag/v0.1.0b2). Both the wheel and source distribution passed clean installation checks with and without Django.
 
 | Area | What you can evaluate |
 | --- | --- |
@@ -26,11 +26,11 @@ Keep a separate backup. The [recovery drills](disaster-recovery.md) cover interr
 ## Upgrade a Django application
 
 1. Save the old lock and package. Rehearse on isolated copies of SQL, private storage and external stages. Pause writers and dispatch. Preserve independent hold and receiver records.
-2. Install from this checkout with `python -m pip install '.[django]'`, retaining required provider extras. Lock the resulting dependencies and run `python -m pip check`. Verify settings, storage aliases, permissions and command discovery.
+2. Install `python -m pip install "django-storeroom[django]==0.1.0b2"`, retaining required provider extras. Lock the resulting dependencies and run `python -m pip check`. Verify settings, storage aliases, permissions and command discovery.
 3. In the application run `python manage.py showmigrations storeroom` and `python manage.py migrate --plan`. Earlier b1 installations may still be at 0007. Review [0008 through 0011](beta.md#upgrade-and-rollback) and follow the [0011 procedure](upgrade-0011.md) before applying migrations. The optional dependency change itself adds no migration.
 4. Verify a known revision, replay one request and check event counts before reopening traffic. On failure keep workers fenced. Restore the prior lock and compatible code only if the schema and safety gates permit it. Otherwise recover a consistent backup and reconcile holds before reopening. Never discard unresolved receipts to force a downgrade.
 
-## Release checklist
+## Checklist for future releases
 
 - Confirm the normalized project name, owner and unused version against fresh PyPI metadata. Include prereleases and yanked files. Stop on uncertainty.
 - Repeat the supported Python and Django matrix, core isolation, migration, crash, coverage, lint and strict documentation checks on the final tree.
