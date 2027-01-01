@@ -202,7 +202,7 @@ def _verify(row, out=None):
     with object_source(row) as source:
         readinto = getattr(source, "readinto", None)
         buffer = (
-            memoryview(bytearray(256 * 1024))
+            memoryview(bytearray(min(row.size + 1, 256 * 1024)))
             if callable(readinto)
             and (type(source).__module__ == "_io" or type(source) is File)
             else None
@@ -211,7 +211,10 @@ def _verify(row, out=None):
         def block():
             if buffer is None:
                 return source.read(256 * 1024)
-            return buffer[: readinto(buffer)]
+            count = readinto(buffer)
+            if type(count) is not int or not 0 <= count <= len(buffer):
+                raise Unverified("Invalid read count")
+            return buffer[:count]
 
         while data := block():
             total += len(data)

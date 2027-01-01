@@ -11,12 +11,15 @@ validation:
 nav:
   - Home: index.md
   - Start here:
+      - Try a note and import files: adoption.md
+      - Run three local apps: reference-apps.md
       - Standalone Python: standalone.md
       - Reopen a note: local-note.md
       - Check a saved history: check-history.md
       - Save two competing edits: competing-edits.md
       - Check a restored backup: disaster-recovery.md
       - Measure a local history: measure-history.md
+      - Measure a local upload: profile-writes.md
       - Share identical bytes: deduplication.md
       - Reproduce an experiment: experiment.md
       - Trace a rainfall report: trace.md
@@ -57,6 +60,8 @@ nav:
       - Recovery: recovery.md
       - Upgrade and rollback: upgrade-0011.md
       - Qualification: qualification.md
+      - Recover an upload offline: offline-providers.md
+      - Rehearse a private restore: private-restore.md
       - Check an interrupted trial: provider-rehearsal.md
       - Provider tutorials: providers.md
       - Continuous integration: ci.md
