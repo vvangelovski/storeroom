@@ -88,6 +88,8 @@ def assemble(tenant, token, *, authorize):
                 raise d.Unverified("Damaged part")
             checksum.update(data)
             out.write(data)
+            # Release external stage bytes before reading the next part.
+            del data
         if out.tell() != row.size:
             raise d.Conflict("Incomplete upload")
         if checksum.hexdigest() != row.digest:

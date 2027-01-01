@@ -4,7 +4,7 @@ build-backend="setuptools.build_meta"
 
 [project]
 name="django-storeroom"
-version="0.1.0b2"
+version="0.1.0b3"
 description="Python revision histories and optional recoverable Django uploads"
 requires-python=">=3.12"
 dependencies=[]

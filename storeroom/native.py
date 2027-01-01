@@ -68,11 +68,16 @@ def _parts(row, client, params):
     pages = client.get_paginator("list_parts").paginate(
         **params, UploadId=row.native_id
     )
-    return [
-        (p["PartNumber"], p["Size"], p["ETag"])
-        for page in pages
-        for p in page.get("Parts", [])
-    ]
+    parts = []
+    truncated = True
+    for page in pages:
+        truncated = page.get("IsTruncated", False)
+        parts.extend(
+            (p["PartNumber"], p["Size"], p["ETag"]) for p in page.get("Parts", [])
+        )
+    if truncated is not False:
+        raise d.Conflict("Incomplete part listing")
+    return parts
 
 
 def status(tenant, token, *, authorize):
@@ -110,6 +115,8 @@ def complete(tenant, token, *, authorize):
                 raise
             # Completion may have succeeded before SQL acknowledgement.
             row.version = versions.latest(row.storage, row.name)
+            # A later writer may have replaced the head before this retry.
+            d._verify(row)
         if not row.version or row.version == "null":
             raise d.Unverified("Unpinned completion")
         row.state = "stored"

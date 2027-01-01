@@ -1,5 +1,27 @@
 # Changes and migration
 
+## 0.1.0b3 · unreleased
+
+Try the candidate in a fresh virtual environment from the repository root.
+Use Python 3.12 or newer. For standalone use, omit the Django extra.
+
+```sh
+python -m venv .venv-b3
+. .venv-b3/bin/activate
+python -m pip install ".[django]"
+python -m pip check
+python -c "from importlib.metadata import version; print(version('django-storeroom'))"
+```
+
+Expect `0.1.0b3`. The [public installation commands](index.md#install-the-public-beta) still install 0.1.0b2.
+
+- [Rehearse a FileField import](adoption.md) with a frozen inventory. Preview now reads and hashes source files. Protect the JSON lines because they include tenant and file names. Use `--verify` to check a copy without writing again.
+- [Profile local writes](profile-writes.md). Small verifications use a smaller buffer and directory assembly releases each part sooner. Invalid byte counts fail verification. Latency varies by workload.
+- [Simulate provider failures](offline-providers.md). Multipart completion rejects a truncated final listing and verifies recovered object bytes after a lost acknowledgement.
+- [Rehearse a restore](private-restore.md) and try the [contract, inspection and experiment examples](reference-apps.md) from the checkout.
+
+No schema change from 0.1.0b2. Keep the prior environment and backups until you have checked a known revision. The offline provider exercises do not qualify live storage.
+
 ## 0.1.0b2 · public beta
 
 [Install from PyPI](https://pypi.org/project/django-storeroom/0.1.0b2/) or review the [tagged source](https://github.com/vvangelovski/storeroom/releases/tag/v0.1.0b2). Both the wheel and source distribution passed clean installation checks with and without Django.

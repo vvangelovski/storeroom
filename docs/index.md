@@ -4,6 +4,8 @@
 
 Keep numbered copies of a file and recover an earlier version without losing the revisions that came after it.
 
+**Development version 0.1.0b3** is available from this checkout. [Review the changes and try the candidate](changelog.md). The published beta remains 0.1.0b2.
+
 ## Install the public beta
 
 Use Python 3.12 or newer in a fresh virtual environment. Choose one command.
@@ -24,6 +26,9 @@ Start with disposable data. Live cloud qualification is pending. See the [upgrad
 
 ## Choose a tutorial
 
+[Recover signed terms, field photos or an experiment](reference-apps.md) (checkout only)
+
+* **I want to keep my originals.** [Try a note and rehearse an import](adoption.md) from a checkout.
 * **I have bytes in Python.** [Publish, correct and restore a note](standalone.md) in memory with no runtime dependencies. The history lasts as long as you keep the returned value.
 * **I want to save a note on disk.** [Reopen it from Python](local-note.md) using local files and SQLite, then [share identical bytes](deduplication.md).
 * **I have an input and a result.** [Reproduce an experiment](experiment.md) with plain Python. See [bundle recovery](bundle-guide.md) and the [bundle API](bundles.md).

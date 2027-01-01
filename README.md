@@ -6,6 +6,8 @@
 
 Versioned documents in Python, with optional durable uploads for Django.
 
+**Development version 0.1.0b3** is available from this checkout. [Review the changes and try the candidate](docs/changelog.md). The published beta remains 0.1.0b2.
+
 ## Install the public beta
 
 Use Python 3.12 or newer in a fresh virtual environment. Choose one command.
@@ -25,6 +27,16 @@ python -m pip install "django-storeroom[django]==0.1.0b2"
 Start with disposable data. Live cloud qualification is pending. See the [upgrade guide](docs/changelog.md) and [GitHub release](https://github.com/vvangelovski/storeroom/releases/tag/v0.1.0b2).
 
 ## Get started
+
+[Recover signed terms, field photos or an experiment](docs/reference-apps.md) (checkout only)
+
+[Try a five-minute note and rehearse a Django import](docs/adoption.md) (checkout only)
+
+[Measure a local Django upload](docs/profile-writes.md) (checkout only)
+
+[Recover an upload offline](docs/offline-providers.md) (checkout only)
+
+[Rehearse a private restore](docs/private-restore.md) (checkout only)
 
 [Start with a note in Python](docs/standalone.md) · [Save a note on disk](docs/local-note.md) · [Core API](docs/core.md) · [Full documentation](https://storeroom.readthedocs.io/en/latest/)
 
