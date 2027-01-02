@@ -136,7 +136,12 @@ following environment variables.
    JSON line reserves the name with a null version. The next records the
    returned version, expected size and SHA-256. The probe checks the sole
    latest version, reads those exact bytes and checks inventory again.
-   It deletes only that version with the matching ETag and owner and
+   The read uses both the version ID and `If-Match`. After rechecking
+   the ETag and latest version, the probe deletes only the exact version
+   with the expected owner. It omits `If-Match` on DELETE because
+   [S3 conditional deletes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-deletes.html)
+   evaluate the current object. It never falls back to deleting by key.
+   The probe
    requires the returned version and empty final inventory for
    `verified-clean`.
 4. A timeout, mismatch or missing version means pending operator review.
@@ -150,7 +155,7 @@ following environment variables.
    out, check audit records and independently compare versions, markers,
    upload sessions and bytes. Only an authorized owner may resolve an
    interrupted run after proving the exact key and version. Never retry
-   deletion without the version and matching ETag.
+   deletion without first verifying the version and matching ETag.
 
 ## Hetzner Object Storage
 

@@ -131,7 +131,9 @@ class Trial(TestCase):
             ExpectedBucketOwner=aws.OWNER,
             Key=KEY,
             VersionId="version",
-            IfMatch=ROW["ETag"],
+        )
+        c.get_object.assert_called_once_with(
+            **c.delete_object.call_args.kwargs, IfMatch=ROW["ETag"]
         )
         self.assertIn("verified-clean", self.output.getvalue())
         guard = c.meta.events.register.call_args.args[1]
@@ -148,7 +150,7 @@ class Trial(TestCase):
         c = self.client(EMPTY, inventory, inventory, EMPTY)
         c.get_object.return_value["ETag"] = "abc"
         aws.probe(c, WRITE)
-        self.assertEqual(c.delete_object.call_args.kwargs["IfMatch"], '"abc"')
+        self.assertEqual(c.get_object.call_args.kwargs["IfMatch"], '"abc"')
         self.assertIn("verified-clean", self.output.getvalue())
 
     def test_malformed_or_changed_tag_stops_cleanup(self):
@@ -161,6 +163,24 @@ class Trial(TestCase):
             ):
                 aws.probe(c, WRITE)
             c.delete_object.assert_not_called()
+
+    def test_unsupported_delete_never_retries_by_key(self):
+        from botocore.exceptions import ClientError
+
+        c = self.client(EMPTY, FULL, FULL)
+        c.delete_object.side_effect = ClientError(
+            {"Error": {"Code": "NotImplemented"}}, "DeleteObject"
+        )
+        with self.assertRaises(ClientError), redirect_stderr(io.StringIO()) as errors:
+            aws.probe(c, WRITE)
+        self.assertIn("stage=delete-version reason=NotImplemented", errors.getvalue())
+        c.delete_object.assert_called_once_with(
+            Bucket=aws.BUCKET,
+            ExpectedBucketOwner=aws.OWNER,
+            Key=KEY,
+            VersionId="version",
+        )
+        self.assertNotIn("verified-clean", self.output.getvalue())
 
     def test_sanitized_service_failure(self):
         from botocore.exceptions import ClientError

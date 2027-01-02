@@ -225,9 +225,9 @@ def probe(client, env):
 
     with stage("post-write-inventory"):
         confirm()
-    pinned = dict(**args, VersionId=version, IfMatch=etag)
+    pinned = dict(**args, VersionId=version)
     with stage("get-version"):
-        result = client.get_object(**pinned)
+        result = client.get_object(**pinned, IfMatch=etag)
     with stage("verify-readback"):
         with closing(result["Body"]) as body:
             if (
@@ -241,6 +241,8 @@ def probe(client, env):
         confirm()
     armed = "DELETE"
     with stage("delete-version"):
+        # Conditional deletes target the current object. Pin the immutable
+        # version instead, after checking its ETag and bytes above.
         deleted = client.delete_object(**pinned)
     with stage("delete-receipt"):
         if deleted.get("VersionId") != version or deleted.get("DeleteMarker"):
