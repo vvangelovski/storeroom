@@ -4,7 +4,7 @@ import json
 import os
 import re
 import sys
-from contextlib import closing
+from contextlib import closing, contextmanager
 from hashlib import sha256
 from urllib.parse import parse_qsl, urlsplit
 from uuid import uuid4
@@ -114,10 +114,61 @@ def verify(record, prefix, inventory):
     return "pending-operator"
 
 
+@contextmanager
+def stage(name):
+    """Report only local labels and recognized AWS codes, never raw SDK errors."""
+    try:
+        yield
+    except Exception as exc:
+        response = getattr(exc, "response", None)
+        reason = "unexpected-error"
+        if isinstance(response, dict):
+            error = response.get("Error")
+            code = error.get("Code") if isinstance(error, dict) else None
+            reason = (
+                code
+                if code
+                in (
+                    "AccessDenied",
+                    "InvalidArgument",
+                    "InvalidRequest",
+                    "NoSuchKey",
+                    "NoSuchVersion",
+                    "PreconditionFailed",
+                    "ConditionalRequestConflict",
+                    "NotImplemented",
+                    "SlowDown",
+                    "RequestTimeout",
+                    "SignatureDoesNotMatch",
+                )
+                else "service-error"
+            )
+        elif isinstance(exc, TimeoutError):
+            reason = "timeout"
+        elif isinstance(exc, (ValueError, KeyError, RuntimeError)):
+            reason = "validation-failed"
+        print(
+            f"AWS probe failed: stage={name} reason={reason}",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise
+
+
+def entity_tag(value):
+    """Compare the same opaque tag across XML and HTTP quoting conventions."""
+    if not isinstance(value, str) or not re.fullmatch(
+        r'(?:"[a-zA-Z0-9._-]+"|[a-zA-Z0-9._-]+)', value
+    ):
+        raise ValueError("Invalid ETag")
+    return '"' + value.strip('"') + '"'
+
+
 def probe(client, env):
     write = validate(env)
     prefix = "storeroom-trial/" + uuid4().hex
-    sandbox.preflight(client, dict(env, TRIAL_TOKEN=env["SESSION_TOKEN"]), prefix)
+    with stage("preflight"):
+        sandbox.preflight(client, dict(env, TRIAL_TOKEN=env["SESSION_TOKEN"]), prefix)
     if not write:
         print("inspect")
         return
@@ -151,14 +202,14 @@ def probe(client, env):
         armed = None
 
     client.meta.events.register("before-send.s3", guard)
-    put = client.put_object(**args, Body=data, IfNoneMatch="*")
-    version = put.get("VersionId")
-    check_version(version)
-    record["version"] = version
-    print(json.dumps(record), flush=True)
-    etag = put["ETag"]
-    if not isinstance(etag, str) or not etag.strip():
-        raise ValueError("Missing ETag")
+    with stage("put"):
+        put = client.put_object(**args, Body=data, IfNoneMatch="*")
+    with stage("put-receipt"):
+        version = put.get("VersionId")
+        check_version(version)
+        record["version"] = version
+        print(json.dumps(record), flush=True)
+        etag = entity_tag(put["ETag"])
 
     def confirm():
         rows = sandbox.inventory(client, BUCKET, OWNER)
@@ -168,30 +219,35 @@ def probe(client, env):
             or rows[0]["VersionId"] != version
             or rows[0]["IsLatest"] is not True
             or rows[0]["Size"] != len(data)
-            or rows[0]["ETag"] != etag
+            or entity_tag(rows[0]["ETag"]) != etag
         ):
             raise RuntimeError("Inventory drift")
 
-    confirm()
+    with stage("post-write-inventory"):
+        confirm()
     pinned = dict(**args, VersionId=version, IfMatch=etag)
-    result = client.get_object(**pinned)
-    with closing(result["Body"]) as body:
-        if (
-            result["VersionId"] != version
-            or result["ETag"] != etag
-            or result["ContentLength"] != len(data)
-            or body.read(len(data) + 1) != data
-        ):
-            raise RuntimeError("Readback mismatch")
-    confirm()
+    with stage("get-version"):
+        result = client.get_object(**pinned)
+    with stage("verify-readback"):
+        with closing(result["Body"]) as body:
+            if (
+                result["VersionId"] != version
+                or entity_tag(result["ETag"]) != etag
+                or result["ContentLength"] != len(data)
+                or body.read(len(data) + 1) != data
+            ):
+                raise RuntimeError("Readback mismatch")
+    with stage("pre-delete-inventory"):
+        confirm()
     armed = "DELETE"
-    deleted = client.delete_object(**pinned)
-    if (
-        deleted.get("VersionId") != version
-        or deleted.get("DeleteMarker")
-        or sandbox.inventory(client, BUCKET, OWNER) != []
-    ):
-        raise RuntimeError("Reconcile cleanup")
+    with stage("delete-version"):
+        deleted = client.delete_object(**pinned)
+    with stage("delete-receipt"):
+        if deleted.get("VersionId") != version or deleted.get("DeleteMarker"):
+            raise RuntimeError("Reconcile cleanup")
+    with stage("final-inventory"):
+        if sandbox.inventory(client, BUCKET, OWNER) != []:
+            raise RuntimeError("Residual inventory")
     print("verified-clean")
 
 
@@ -201,12 +257,15 @@ def main():
         print(verify(sandbox.load_json(manifest), prefix, sandbox.load_json(inventory)))
         return
     env = os.environ
-    validate(env)
+    with stage("validate"):
+        validate(env)
     if sys.argv[1:] == ["validate"] and not any(k in env for k in SESSION):
         return
     if sys.argv[1:] != ["probe"]:
         raise ValueError("Unexpected mode")
-    probe(connect(env), env)
+    with stage("connect"):
+        client = connect(env)
+    probe(client, env)
 
 
 if __name__ == "__main__":

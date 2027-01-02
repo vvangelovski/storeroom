@@ -140,6 +140,11 @@ following environment variables.
    requires the returned version and empty final inventory for
    `verified-clean`.
 4. A timeout, mismatch or missing version means pending operator review.
+   Look for `AWS probe failed: stage=... reason=...` in the job log.
+   For example, `delete-version` means the delete request failed or its
+   result is unknown. A `final-inventory` failure means the probe could
+   not confirm an empty bucket after receiving the delete response.
+   Neither is safe to retry blindly. Check the exact version first.
    Preserve both lines where available. Never infer ownership from the
    prefix. A final list cannot exclude a later write. Keep other writers
    out, check audit records and independently compare versions, markers,
