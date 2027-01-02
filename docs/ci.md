@@ -30,4 +30,5 @@ Leave scope review unset until independent authorization. See [the setup and cle
 for variable names and approval strings. Keep the write checkbox off until
 inspection and a second approval. The optional R2 adapter uses R2_ACCOUNT,
 TRIAL_ACCESS_KEY and TRIAL_SECRET_KEY with ordinary digest verification and
-manual cleanup. No live result is implied by workflow validation.
+manual cleanup. See [verified live runs](providers.md#live-results) for the
+separate AWS and Google results. Workflow validation alone does not test a bucket.

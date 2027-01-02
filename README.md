@@ -24,7 +24,16 @@ python -m pip install django-storeroom==0.1.0b2
 python -m pip install "django-storeroom[django]==0.1.0b2"
 ```
 
-Start with disposable data. Live cloud qualification is pending. See the [upgrade guide](docs/changelog.md) and [GitHub release](https://github.com/vvangelovski/storeroom/releases/tag/v0.1.0b2).
+Start with disposable data. See the [upgrade guide](docs/changelog.md) and [GitHub release](https://github.com/vvangelovski/storeroom/releases/tag/v0.1.0b2).
+
+## Live storage checks
+
+On January 2, 2027, the **0.1.0b3 development probes** authenticated with GitHub OpenID Connect, wrote one small object per provider and verified the bytes by reading the exact version back.
+
+- The **[AWS S3](https://github.com/vvangelovski/storeroom/actions/runs/53265289216)** probe automatically deleted the tested version and confirmed an empty inventory.
+- The **[Google Cloud Storage](https://github.com/vvangelovski/storeroom/actions/runs/53263089472)** probe verified the readback. An operator then removed the tested generation and confirmed that no live or noncurrent objects remained.
+
+These checks cover the test buckets only. See [the evidence and limits](docs/providers.md#live-results) before planning a migration.
 
 ## Get started
 
