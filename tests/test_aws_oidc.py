@@ -2,7 +2,7 @@
 
 import io
 import json
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from importlib.util import find_spec
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock, patch
@@ -142,6 +142,48 @@ class Trial(TestCase):
         guard(Mock(method="DELETE", url=url + "?versionId=version"))
         with self.assertRaises(ValueError):
             guard(Mock(method="DELETE", url=url + "?versionId=version"))
+
+    def test_equivalent_etag_representation(self):
+        inventory = dict(FULL, Versions=[ROW | {"ETag": "abc"}])
+        c = self.client(EMPTY, inventory, inventory, EMPTY)
+        c.get_object.return_value["ETag"] = "abc"
+        aws.probe(c, WRITE)
+        self.assertEqual(c.delete_object.call_args.kwargs["IfMatch"], '"abc"')
+        self.assertIn("verified-clean", self.output.getvalue())
+
+    def test_malformed_or_changed_tag_stops_cleanup(self):
+        for tag in ('"abc', '""abc""', "ABC", "*", "abc,def", None):
+            c = self.client(EMPTY, FULL, FULL, EMPTY)
+            c.get_object.return_value["ETag"] = tag
+            with (
+                self.assertRaises((ValueError, RuntimeError)),
+                redirect_stderr(io.StringIO()),
+            ):
+                aws.probe(c, WRITE)
+            c.delete_object.assert_not_called()
+
+    def test_sanitized_service_failure(self):
+        from botocore.exceptions import ClientError
+
+        for code, expected in (
+            ("AccessDenied", "AccessDenied"),
+            ("fake-secret", "service-error"),
+        ):
+            c = self.client(EMPTY, FULL, FULL)
+            c.delete_object.side_effect = ClientError(
+                {"Error": {"Code": code, "Message": "fake-secret"}}, "DeleteObject"
+            )
+            with (
+                self.assertRaises(ClientError),
+                redirect_stderr(io.StringIO()) as errors,
+            ):
+                aws.probe(c, WRITE)
+            self.assertEqual(
+                errors.getvalue().strip(),
+                f"AWS probe failed: stage=delete-version reason={expected}",
+            )
+            c.delete_object.assert_called_once()
+            self.assertNotIn("verified-clean", self.output.getvalue())
 
     def test_race(self):
         for drift in (
