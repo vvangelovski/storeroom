@@ -20,6 +20,15 @@ Expect `0.1.0b3`. The [public installation commands](index.md#install-the-public
 - [Simulate provider failures](offline-providers.md). Multipart completion rejects a truncated final listing and verifies recovered object bytes after a lost acknowledgement.
 - [Rehearse a restore](private-restore.md) and try the [contract, inspection and experiment examples](reference-apps.md) from the checkout.
 
+### Live storage checks on January 2, 2027
+
+- **[AWS S3 run #8](https://github.com/vvangelovski/storeroom/actions/runs/53265289216)** passed write, version-pinned readback and automatic cleanup. The probe now keeps `If-Match` on the read and deletes only the verified version ID. Failures report the stage and a sanitized reason.
+- **[Google Cloud Storage run #6](https://github.com/vvangelovski/storeroom/actions/runs/53263089472)** passed write and generation-pinned readback. Cleanup remains manual. The operator removed the generation and verified an empty listing.
+
+Both runs used GitHub OIDC. See [the inspection records and limits](providers.md#live-results) for the exact development commits and remaining tests.
+
+### Upgrading from 0.1.0b2
+
 No schema change from 0.1.0b2. Keep the prior environment and backups until you have checked a known revision. The offline provider exercises do not qualify live storage.
 
 ## 0.1.0b2 · public beta
@@ -30,7 +39,7 @@ No schema change from 0.1.0b2. Keep the prior environment and backups until you 
 | --- | --- |
 | Python and Django | Local revision history, private uploads, retries and recovery. Start with a private directory controlled by one application. |
 | S3 compatibility | Local MinIO exercises. They do not establish compatibility with a specific cloud account. |
-| AWS S3 and Google Cloud Storage | Experimental. Offline fixtures exercise identity, inventory and cleanup checks. Live qualification is pending. |
+| AWS S3 and Google Cloud Storage | Experimental. Offline fixtures exercise identity, inventory and cleanup checks. The later live checks apply to the 0.1.0b3 development probes only. |
 | Azure, Hetzner Object Storage and R2 | Experimental. No live qualification for this candidate. |
 
 Keep a separate backup. The [recovery drills](disaster-recovery.md) cover interrupted processes. Power loss, sustained load and cloud recovery need separate verification.

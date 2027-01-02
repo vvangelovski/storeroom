@@ -66,7 +66,7 @@ directory with your file manager. Do not overwrite an existing distribution.
 | Accessibility | Offline Chromium checked keyboard order, focus after interruption, status, progress and conflict handling. | Follow the [optional journal exercise](browser-notes.md). Have users check visible focus, announcements, zoom and recovery with assistive technology before signoff. |
 | Performance | Eight appends used 28 payload reads, then eight on reload. | No latency target, production workload, long run, simultaneous workers or memory leak conclusion. |
 | Optional integrations | The Django regression suite exercises SQLite. DuckDB checks use synthetic local exports. | Separate [Django](getting-started.md) and [analytics](query.md) setup. Server database, RustFS and optional attachment coverage remain open. |
-| Providers | Offline fixtures check permission isolation, identity rejection, interrupted writes and exact generation receipts. | All live providers remain on hold. Local mocks cannot establish IAM, bucket state, cleanup or real authentication. |
+| Providers | Offline fixtures check permission isolation, identity rejection, interrupted writes and exact generation receipts. | [AWS S3 and Google Cloud Storage](providers.md#live-results) passed single-object checks. Full recovery and the other live providers remain open. |
 
 ## Review the safety gates
 
@@ -75,7 +75,7 @@ jobs require separate protected environments and explicit scope review.
 Keep scope review unset and writes off until live authorization.
 A successful mock is never permission to dispatch. The
 [provider guide](providers.md) explains how to reject a changed inventory
-and why cleanup stays pending for an operator. Never infer that live
+and when operator cleanup is required. Never infer that live
 objects disappeared from a lifecycle rule.
 
 Hold distribution pending ownership and version checks, review of

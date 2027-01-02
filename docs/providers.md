@@ -1,11 +1,38 @@
 # Qualify a provider for release
 
-**Live results are pending for every provider here.** Inspection makes network
-requests and can cost money. A successful local emulator run is evidence for
+Inspection makes network requests and can cost money. A successful local emulator run is evidence for
 the application flow only. Never use a production account, data or bucket.
 
 For AWS and Google start with [manual federation](#manual-federation).
 The generic runner below is for Hetzner, Azure and R2 only.
+
+## Live results
+
+On January 2, 2027, both private sandboxes passed inspection and a separately
+approved write using GitHub OpenID Connect (OIDC). Each probe read back the
+exact object version or generation and compared its bytes with the original.
+
+| Provider | Inspection | Write and readback | Cleanup |
+| --- | --- | --- | --- |
+| AWS S3 | [Run #4](https://github.com/vvangelovski/storeroom/actions/runs/53262400184) | [Run #8](https://github.com/vvangelovski/storeroom/actions/runs/53265289216) at `383e67a`, 105 bytes | Automatic. The probe returned `verified-clean`. A separate S3 console check with versions visible found no objects or delete markers. |
+| Google Cloud Storage | [Run #3](https://github.com/vvangelovski/storeroom/actions/runs/53262308359) | [Run #6](https://github.com/vvangelovski/storeroom/actions/runs/53263089472) at `9cd568b`, 62 bytes | Manual. After `readback verified`, the operator removed the recorded generation and confirmed that the live and noncurrent listing was empty. |
+
+**How to interpret a green run.** The Google identity cannot delete objects.
+A successful Google job still needs [operator cleanup](#google-cloud-storage).
+On AWS, look for `verified-clean` after the receipts. The probe checks the
+delete response and lists versions, delete markers and multipart uploads again.
+
+Earlier AWS [run #5](https://github.com/vvangelovski/storeroom/actions/runs/53262711104)
+stopped after recording a version. [Run #7](https://github.com/vvangelovski/storeroom/actions/runs/53264564711)
+reported `NotImplemented` during deletion. Both required manual cleanup.
+[PR #10](https://github.com/vvangelovski/storeroom/pull/10) kept the ETag
+condition on readback and sent the exact version ID and expected owner on
+deletion. Run #8 verified that path.
+
+These are single-object checks of the development probes. Multipart resume,
+Django recovery, cross-provider migration and sustained load still need
+separate testing. Azure, Hetzner Object Storage and R2 have no live results
+in this review.
 
 ## Prepare a trial
 
@@ -141,8 +168,7 @@ following environment variables.
    with the expected owner. It omits `If-Match` on DELETE because
    [S3 conditional deletes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-deletes.html)
    evaluate the current object. It never falls back to deleting by key.
-   The probe
-   requires the returned version and empty final inventory for
+   The probe requires the returned version and empty final inventory for
    `verified-clean`.
 4. A timeout, mismatch or missing version means pending operator review.
    Look for `AWS probe failed: stage=... reason=...` in the job log.
@@ -191,7 +217,7 @@ following environment variables.
 
 ## Google Cloud Storage
 
-Follow [manual federation](#manual-federation) first. Live approval is held.
+Follow [manual federation](#manual-federation) first. Each new run requires fresh approval.
 The generic runner refuses GCS.
 This separate probe covers one synthetic create and pinned readback only.
 Django recovery remains unqualified.
